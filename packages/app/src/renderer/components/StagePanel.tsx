@@ -4,6 +4,7 @@ import Stage1Choose from './stages/Stage1Choose'
 import Stage2Export from './stages/Stage2Export'
 import Stage3Collect from './stages/Stage3Collect'
 import Stage4Archive from './stages/Stage4Archive'
+import Stage5Wire from './stages/Stage5Wire'
 
 export default function StagePanel(): React.JSX.Element {
   const activeStage = useStore((s) => s.activeStage)
@@ -22,6 +23,10 @@ export default function StagePanel(): React.JSX.Element {
 
   if (activeStage === 4) {
     return <Stage4Archive />
+  }
+
+  if (activeStage === 5) {
+    return <Stage5Wire />
   }
 
   return (

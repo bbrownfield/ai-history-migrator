@@ -9,5 +9,10 @@ interface Window {
     stopWatching: () => Promise<void>;
     onImportProgress: (cb: (data: ImportProgressData) => void) => () => void;
     openDirectory: () => Promise<string | null>;
+    buildPackage: (archivePath: string, dest: string) => Promise<{
+      outputPath: string;
+      checklist: Array<{ id: string; text: string; autoVerified: boolean }>;
+    }>;
+    openOutputFolder: (path: string) => Promise<void>;
   };
 }

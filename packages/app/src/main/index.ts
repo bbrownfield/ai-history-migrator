@@ -1,10 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'path'
+import { mkdirSync } from 'fs'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
 import { handleOpenExternal } from './shellHandlers'
 import { createImportHandlers } from './importHandlers'
-import { importExport as coreImportExport, ArchiveStore } from '@ai-history-migrator/core'
+import { importExport as coreImportExport, ArchiveStore, writePackage } from '@ai-history-migrator/core'
+import type { ServiceId } from '@ai-history-migrator/core'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -55,6 +57,24 @@ ipcMain.handle('import:stop', () => { importHandlers.handleStop() })
 ipcMain.handle('dialog:open-directory', async () => {
   const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })
   return result.canceled ? null : result.filePaths[0] ?? null
+})
+
+ipcMain.handle('package:build', async (_event, archivePath: string, dest: string) => {
+  const outDir = join(archivePath, 'packages', dest)
+  mkdirSync(outDir, { recursive: true })
+  const archiveStore = new ArchiveStore(archivePath)
+  const manifest = await writePackage(archiveStore, {
+    destination: dest as ServiceId,
+    outDir,
+  })
+  return {
+    outputPath: outDir,
+    checklist: manifest.checklist.map((step) => ({
+      id: step.id,
+      text: step.text,
+      autoVerified: step.verify !== 'manual',
+    })),
+  }
 })
 
 app.whenReady().then(() => {

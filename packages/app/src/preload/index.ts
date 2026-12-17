@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeAllListeners('import:progress');
   },
   openDirectory: () => ipcRenderer.invoke('dialog:open-directory'),
+  buildPackage: (archivePath: string, dest: string) =>
+    ipcRenderer.invoke('package:build', archivePath, dest),
+  openOutputFolder: (path: string) =>
+    ipcRenderer.invoke('open-external', 'file://' + path),
 });
