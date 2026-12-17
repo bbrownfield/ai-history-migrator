@@ -55,23 +55,32 @@ function convertMessage(raw: Json, order: number, originalId: string, warnings: 
     return null;
   }
   let text = baseText(raw);
+  if (text.trim() === '') text = '';
   const attachments: Attachment[] = [];
+  const addAttachment = (a: Attachment): void => {
+    if (!attachments.some((x) => x.fileName === a.fileName)) attachments.push(a);
+  };
 
   for (const a of Array.isArray(raw.attachments) ? raw.attachments : []) {
-    if (!isObj(a)) continue;
+    if (!isObj(a)) {
+      warnings.push({ originalId, message: `Message ${String(raw.uuid ?? order)}: skipped an attachment entry that is not an object` });
+      continue;
+    }
     const name = str(a.file_name) ?? 'unnamed';
     text += `${text === '' ? '' : '\n\n'}[attachment: ${name}]`;
     const content = typeof a.extracted_content === 'string' ? a.extracted_content : '';
     if (content !== '') text += `\n${content}`;
-    attachments.push({ fileName: name, mimeType: str(a.file_type), archivePath: null });
+    addAttachment({ fileName: name, mimeType: str(a.file_type), archivePath: null });
   }
   for (const f of Array.isArray(raw.files) ? raw.files : []) {
-    if (!isObj(f)) continue;
-    const name = str(f.file_name);
-    if (name === null) continue;
+    const name = isObj(f) ? str(f.file_name) : null;
+    if (name === null) {
+      warnings.push({ originalId, message: `Message ${String(raw.uuid ?? order)}: skipped a files entry with no file_name` });
+      continue;
+    }
     const marker = `[attachment: ${name}]`;
     if (!text.includes(marker)) text += `${text === '' ? '' : '\n\n'}${marker}`;
-    attachments.push({ fileName: name, mimeType: null, archivePath: null });
+    addAttachment({ fileName: name, mimeType: null, archivePath: null });
   }
 
   if (text.trim() === '' && attachments.length === 0) return null;
@@ -108,7 +117,10 @@ function convertConversation(raw: Json, warnings: ReadWarning[]): Conversation |
 
   const messages: Message[] = [];
   for (const m of raw.chat_messages) {
-    if (!isObj(m)) continue;
+    if (!isObj(m)) {
+      warnings.push({ originalId, message: 'Skipped a chat_messages entry that is not an object' });
+      continue;
+    }
     const msg = convertMessage(m, messages.length, originalId, warnings);
     if (msg) messages.push(msg);
   }
@@ -146,8 +158,12 @@ function projectProfile(parsed: unknown, warnings: ReadWarning[], path: string):
     return [];
   }
   const out: ProfileItem[] = [];
+  let skipped = 0;
   for (const p of parsed) {
-    if (!isObj(p)) continue;
+    if (!isObj(p)) {
+      skipped++;
+      continue;
+    }
     const template = str(p.prompt_template);
     if (template === null || template.trim() === '') continue;
     out.push({
@@ -155,6 +171,9 @@ function projectProfile(parsed: unknown, warnings: ReadWarning[], path: string):
       kind: 'custom_instructions',
       text: `Project ${str(p.name) ?? str(p.uuid) ?? 'Untitled'}: ${template}`,
     });
+  }
+  if (skipped > 0) {
+    warnings.push({ originalId: null, message: `${path}: skipped ${skipped} project entr${skipped === 1 ? 'y' : 'ies'} that ${skipped === 1 ? 'is' : 'are'} not objects` });
   }
   return out;
 }
@@ -222,11 +241,15 @@ export const claudeReader: Reader = {
       throw new Error(`${convPath} is not a Claude conversation list (expected a JSON array)`);
     }
     const rawConversations = parsed.filter(isObj);
+    const skippedEntries = parsed.length - rawConversations.length;
     if (rawConversations.length > 0 && !rawConversations.some((o) => 'chat_messages' in o)) {
       throw new Error('Conversation files do not look like a Claude export (no "chat_messages" in any conversation)');
     }
 
     const warnings: ReadWarning[] = [];
+    if (skippedEntries > 0) {
+      warnings.push({ originalId: null, message: `Skipped ${skippedEntries} conversation entr${skippedEntries === 1 ? 'y' : 'ies'} that ${skippedEntries === 1 ? 'is' : 'are'} not objects` });
+    }
     const byId = new Map<string, Conversation>();
     for (const raw of rawConversations) {
       let c: Conversation | null;

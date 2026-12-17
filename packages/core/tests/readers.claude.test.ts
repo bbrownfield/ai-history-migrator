@@ -86,7 +86,7 @@ describe('claudeReader.read', () => {
     let r = await claudeReader.read(await tmpFolder({ ...base, 'memories.json': '{"memories":[{"content":"A"},{"text":"B"}]}' }));
     expect(r.profile.map((p) => p.text)).toEqual(['A', 'B']);
     r = await claudeReader.read(await tmpFolder({ ...base, 'memories.json': '[{"conversations_memory":"C"}]' }));
-    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(r.warnings).toHaveLength(1);
     r = await claudeReader.read(await tmpFolder({ ...base, 'memories.json': '{"conversations_memory":"Whole"}' }));
     expect(r.profile).toEqual([{ source: 'claude', kind: 'memory', text: 'Whole' }]);
     r = await claudeReader.read(await tmpFolder({ ...base, 'memories.json': '42' }));
@@ -110,6 +110,34 @@ describe('claudeReader.read', () => {
     expect(r.conversations.map((c) => [c.originalId, c.messages.length, c.messages[0]!.text])).toEqual([['dup', 1, 'new']]);
     expect(r.warnings.filter((w) => w.originalId === 'bad')).toHaveLength(1);
     expect(r.warnings.filter((w) => w.originalId === 'dup')).toHaveLength(1);
+  });
+
+  it('warns for every silently-skippable item and de-duplicates attachments', async () => {
+    const f = await tmpFolder({
+      'conversations.json': JSON.stringify([
+        7,
+        {
+          uuid: 'w1', name: 'w', created_at: '2024-01-01T00:00:00Z',
+          chat_messages: [
+            'junk',
+            { uuid: 'm1', sender: 'human', text: '  ', attachments: [null, { file_name: 'a.txt', extracted_content: 'X' }], files: [{ file_name: 'a.txt' }, {}] },
+          ],
+        },
+      ]),
+      'projects.json': '[5, {"uuid":"p","name":"P"}]',
+    });
+    const r = await claudeReader.read(f);
+    const c = r.conversations[0]!;
+    expect(c.messages[0]!.text).toBe('[attachment: a.txt]\nX');
+    expect(c.messages[0]!.attachments.map((a) => a.fileName)).toEqual(['a.txt']);
+    const msgs = r.warnings.map((w) => w.message).join('\n');
+    expect(r.warnings).toHaveLength(5);
+    expect(msgs).toMatch(/1 conversation entry/);
+    expect(msgs).toMatch(/chat_messages entry/);
+    expect(msgs).toMatch(/attachment entry/);
+    expect(msgs).toMatch(/files entry/);
+    expect(msgs).toMatch(/1 project entry/);
+    expect(r.warnings.filter((w) => w.originalId === 'w1')).toHaveLength(3);
   });
 
   it('rejects a non-Claude shape', async () => {
