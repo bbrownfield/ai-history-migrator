@@ -1,0 +1,28 @@
+{
+  "conversation_turns": [
+    {
+      "user_turn": {
+        "prompt": "What is the weather today?",
+        "turn_index": 0,
+        "turn_last_modified": "2024-03-14T08:00:00.000000+00:00"
+      }
+    },
+    {
+      "tool_turn": {
+        "data": "some unknown turn type",
+        "turn_index": 1,
+        "turn_last_modified": "2024-03-14T08:00:30.000000+00:00"
+      }
+    },
+    {
+      "system_turn": {
+        "text": [{"data": "I cannot check live weather, but I can help with forecasts."}],
+        "turn_index": 2,
+        "turn_last_modified": "2024-03-14T08:01:00.000000+00:00"
+      }
+    }
+  ],
+  "creation_time": "2024-03-14T08:00:00.000000+00:00",
+  "last_modification_time": "2024-03-14T08:01:00.000000+00:00",
+  "title": "What is the weather today?"
+}

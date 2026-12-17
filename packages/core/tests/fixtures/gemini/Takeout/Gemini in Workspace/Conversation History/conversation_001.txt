@@ -1,0 +1,21 @@
+{
+  "conversation_turns": [
+    {
+      "user_turn": {
+        "prompt": "Hello Gemini",
+        "turn_index": 0,
+        "turn_last_modified": "2024-03-12T10:00:00.000000+00:00"
+      }
+    },
+    {
+      "system_turn": {
+        "text": [{"data": "Hello! How can I help?"}, {"data": "Let me know what you need."}],
+        "turn_index": 1,
+        "turn_last_modified": "2024-03-12T10:01:00.000000+00:00"
+      }
+    }
+  ],
+  "creation_time": "2024-03-12T10:00:00.000000+00:00",
+  "last_modification_time": "2024-03-12T10:01:00.000000+00:00",
+  "title": "Hello Gemini"
+}

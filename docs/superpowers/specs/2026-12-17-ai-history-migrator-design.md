@@ -150,8 +150,12 @@ A step reads **verified** only when the check passed end to end. The dashboard s
 
 **To confirm while building**
 
-- [ ] Which exports record pinned or starred threads, and in what field.
-- [ ] How complete Gemini’s Google Takeout export is (full replies or prompts only).
+- [x] Which exports record pinned or starred threads, and in what field.
+  **Confirmed Dec 17 2026:** Neither Claude nor Gemini real exports include a pinned/starred field. Claude conversations have no `is_starred` key; Gemini per-file format has no pinned field. Both readers correctly set `pinned: null`. ChatGPT still unconfirmed.
+- [x] How complete Gemini’s Google Takeout export is (full replies or prompts only).
+  **Confirmed Dec 17 2026:** Full replies are included. The Takeout format has also changed entirely: instead of a single `MyActivity.json` activity log, exports now contain per-conversation `.txt` files (JSON despite the extension) under `Takeout/Gemini in Workspace/Conversation History/conversation_<id>.txt`. Each file has `conversation_turns` with `user_turn.prompt` and `system_turn.text[].data`. The Gemini reader has been rewritten to match.
+- [x] Claude export format confirmed.
+  **Confirmed Dec 17 2026:** Claude’s export now uses a manifest JSON (`manifest-*.json`) plus 4 separate ZIPs downloaded via authenticated links: `conversations-000.zip`, `projects-000.zip`, `frames-000.zip`, `light_metadata-000.zip`. The reader handles `conversations-000.zip` directly (it contains `conversations.json`). Links expire in 24 hours and require a browser session to download.
 - [ ] Current upload limits for Claude Projects, ChatGPT Projects and Gemini Gems or NotebookLM.
 - [ ] Which destinations accept a local or remote search connector.
 - [ ] Google’s app review for the limited Drive permission, and Apple and Microsoft code-signing accounts.

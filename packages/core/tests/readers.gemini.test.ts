@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openExport } from '../src/exportFiles.js';
-import { GEMINI_SESSION_GAP_MINUTES, geminiReader } from '../src/readers/gemini.js';
+import { geminiReader } from '../src/readers/gemini.js';
 import type { ExportFiles } from '../src/types.js';
 
 const fixture = (p: string) => fileURLToPath(new URL(`./fixtures/${p}`, import.meta.url));
@@ -31,17 +31,23 @@ afterEach(async () => {
 });
 
 describe('geminiReader.detect', () => {
-  it('detects the Gemini fixture', async () => {
+  it('detects the new fixture', async () => {
     expect(geminiReader.detect(await openFx('gemini'))).toBe(true);
   });
-  it('accepts alternative Takeout layouts', async () => {
-    expect(geminiReader.detect(await tmpExport('Gemini Apps/MyActivity.json', '[]'))).toBe(true);
-    expect(geminiReader.detect(await tmpExport('Takeout/My Activity/Gemini/MyActivity.json', '[]'))).toBe(true);
+
+  it('accepts files directly under Conversation History', async () => {
+    const content = JSON.stringify({ conversation_turns: [], creation_time: '2024-01-01T00:00:00Z', last_modification_time: '2024-01-01T00:00:00Z', title: 'x' });
+    expect(geminiReader.detect(await tmpExport('Takeout/Gemini in Workspace/Conversation History/conversation_123.txt', content))).toBe(true);
+    expect(geminiReader.detect(await tmpExport('Conversation History/conversation_456.txt', content))).toBe(true);
   });
+
   it('rejects other layouts and is case-sensitive', async () => {
-    expect(geminiReader.detect(await tmpExport('Takeout/My Activity/Search/MyActivity.json', '[]'))).toBe(false);
-    expect(geminiReader.detect(await tmpExport('my activity/gemini apps/myactivity.json', '[]'))).toBe(false);
+    const content = '[]';
+    expect(geminiReader.detect(await tmpExport('Takeout/My Activity/Gemini Apps/MyActivity.json', content))).toBe(false);
+    expect(geminiReader.detect(await tmpExport('conversation history/conversation_1.txt', content))).toBe(false);
+    expect(geminiReader.detect(await tmpExport('Conversation History/conversation_abc.txt', content))).toBe(false);
   });
+
   it('does not detect ChatGPT or Claude fixtures', async () => {
     expect(geminiReader.detect(await openFx('chatgpt/single'))).toBe(false);
     expect(geminiReader.detect(await openFx('chatgpt/split'))).toBe(false);
@@ -50,138 +56,148 @@ describe('geminiReader.detect', () => {
 });
 
 describe('geminiReader.read', () => {
-  it('groups fixture exchanges by session gap, oldest first', async () => {
+  it('parses all three fixture files, sorted, oldest first', async () => {
     const r = await geminiReader.read(await openFx('gemini'));
-    expect(GEMINI_SESSION_GAP_MINUTES).toBe(30);
-    // 10:00 -> 10:30 is exactly 30 minutes (new conversation); 10:30 -> 11:20 is 50; 11:20 -> 11:40 is 20 (joined)
-    expect(r.conversations.map((c) => [c.originalId, c.messages.length])).toEqual([
-      ['2024-03-11T09:00:00.000Z', 1],
-      ['2024-03-12T10:00:00.000Z', 2],
-      ['2024-03-12T10:30:00.000Z', 2],
-      ['2024-03-12T11:20:00.000Z', 4],
+    expect(r.conversations.map((c) => c.originalId)).toEqual([
+      'conversation_001',
+      'conversation_002',
+      'conversation_003',
     ]);
   });
 
-  it('starts a new conversation after 30 minutes and joins closer exchanges', async () => {
-    const mk = (t: string) => ({ title: `Prompted q${t}`, time: t });
-    const f = await tmpExport(
-      'Takeout/My Activity/Gemini Apps/MyActivity.json',
-      JSON.stringify([
-        mk('2024-01-01T11:00:00Z'),
-        mk('2024-01-01T10:29:59Z'),
-        mk('2024-01-01T10:00:00Z'),
-      ]),
-    );
-    const r = await geminiReader.read(f);
-    expect(r.conversations.map((c) => c.messages.length)).toEqual([2, 1]);
-    expect(r.conversations[1]!.messages.map((m) => m.text)).toEqual(['q2024-01-01T11:00:00Z']);
-  });
-
-  it('converts messages, decodes entities, joins replies, sets metadata', async () => {
-    const r = await geminiReader.read(await openFx('gemini'));
-    const c = r.conversations[1]!;
-    expect(c.source).toBe('gemini');
-    expect(c.archiveId).toMatch(/^GEMI-2024-0312-[0-9a-f]{6}$/);
-    expect(c.pinned).toBeNull();
-    expect(c.project).toBeNull();
-    expect(c.title).toBe('Hello Gemini');
-    expect(c.createdAt).toBe('2024-03-12T10:00:00.000Z');
-    expect(c.updatedAt).toBe('2024-03-12T10:00:00.000Z');
-    expect(c.messages.map((m) => [m.order, m.role, m.text, m.branch, m.time])).toEqual([
-      [0, 'user', 'Hello Gemini', 'main', '2024-03-12T10:00:00.000Z'],
-      [1, 'assistant', 'Hello! How can I help?', 'main', '2024-03-12T10:00:00.000Z'],
-    ]);
-  });
-
-  it('decodes prompt entities, appends attachments, joins multiple html items', async () => {
-    const f = await tmpExport(
-      'Takeout/My Activity/Gemini Apps/MyActivity.json',
-      JSON.stringify([
-        {
-          title: 'Prompted Say &quot;hi&quot; &amp; bye, it&#39;s fine',
-          time: '2024-03-12T11:40:00.000Z',
-          attachedFiles: ['notes.txt'],
-          safeHtmlItem: [{ html: '<p>Done &amp; dusted.</p><p>Second.</p>' }, { html: '<ul><li>one</li><li>two</li></ul>' }],
-        },
-      ]),
-    );
-    const c = (await geminiReader.read(f)).conversations[0]!;
-    expect(c.title).toBe('Say "hi" & bye, it\'s fine');
-    const [u, a] = c.messages;
-    expect(u!.text).toBe('Say "hi" & bye, it\'s fine\n\n[attachment: notes.txt]');
-    expect(u!.attachments).toEqual([{ fileName: 'notes.txt', mimeType: null, archivePath: null }]);
-    expect(a!.text).toBe('Done & dusted.\n\nSecond.\n\n* one\n * two');
-    expect(a!.attachments).toEqual([]);
-  });
-
-  it('gives an exchange with no reply a user message only, without a warning', async () => {
+  it('parses title (truncated to 60 chars), createdAt, updatedAt from fixture', async () => {
     const r = await geminiReader.read(await openFx('gemini'));
     const c = r.conversations[0]!;
-    expect(c.title).toBe('Pending question with no reply');
-    expect(c.messages.map((m) => m.role)).toEqual(['user']);
-    expect(r.warnings.some((w) => w.message.includes('Pending question'))).toBe(false);
+    expect(c.title).toBe('Hello Gemini');
+    expect(c.createdAt).toBe('2024-03-12T10:00:00.000Z');
+    expect(c.updatedAt).toBe('2024-03-12T10:01:00.000Z');
   });
 
-  it('cuts the title to 60 characters', async () => {
+  it('truncates title to 60 characters', async () => {
+    const longTitle = 'x'.repeat(100);
     const f = await tmpExport(
-      'Takeout/My Activity/Gemini Apps/MyActivity.json',
-      JSON.stringify([{ title: `Prompted ${'x'.repeat(100)}`, time: '2024-01-01T00:00:00Z' }]),
+      'Conversation History/conversation_999.txt',
+      JSON.stringify({
+        conversation_turns: [{ user_turn: { prompt: 'hi', turn_index: 0, turn_last_modified: '2024-01-01T00:00:00Z' } }],
+        creation_time: '2024-01-01T00:00:00Z',
+        last_modification_time: '2024-01-01T00:00:00Z',
+        title: longTitle,
+      }),
     );
     expect((await geminiReader.read(f)).conversations[0]!.title).toBe('x'.repeat(60));
   });
 
-  it('uses first and last exchange times for createdAt and updatedAt', async () => {
-    const f = await tmpExport(
-      'Takeout/My Activity/Gemini Apps/MyActivity.json',
-      JSON.stringify([
-        { title: 'Prompted b', time: '2024-01-01T10:20:00Z' },
-        { title: 'Prompted a', time: '2024-01-01T10:00:00Z' },
-      ]),
-    );
-    const c = (await geminiReader.read(f)).conversations[0]!;
-    expect([c.createdAt, c.updatedAt]).toEqual(['2024-01-01T10:00:00.000Z', '2024-01-01T10:20:00.000Z']);
-    expect(c.messages.map((m) => [m.order, m.text])).toEqual([[0, 'a'], [1, 'b']]);
-  });
-
-  it('warns on every skipped item and aggregates non-prompt entries', async () => {
+  it('parses message roles, text and times from fixture', async () => {
     const r = await geminiReader.read(await openFx('gemini'));
-    const msgs = r.warnings.map((w) => w.message);
-    expect(msgs).toHaveLength(4);
-    expect(msgs.filter((m) => /not an object/.test(m))).toHaveLength(1);
-    expect(msgs.filter((m) => /no title/.test(m))).toHaveLength(1);
-    expect(msgs.filter((m) => /no readable time/.test(m))).toHaveLength(1);
-    expect(msgs.filter((m) => /Skipped 2 activity entries/.test(m))).toHaveLength(1);
-    expect(r.warnings.every((w) => w.kind === 'skipped-item')).toBe(true);
-    expect(r.warnings.find((w) => /Skipped 2 activity/.test(w.message))?.count).toBe(2);
+    const c = r.conversations[0]!;
+    expect(c.source).toBe('gemini');
+    expect(c.archiveId).toMatch(/^GEMI-2024-0312-[0-9a-f]{6}$/);
+    expect(c.pinned).toBeNull();
+    expect(c.project).toBeNull();
+    expect(c.messages.map((m) => [m.order, m.role, m.time])).toEqual([
+      [0, 'user', '2024-03-12T10:00:00.000Z'],
+      [1, 'assistant', '2024-03-12T10:01:00.000Z'],
+    ]);
+    expect(c.messages[0]!.text).toBe('Hello Gemini');
   });
 
-  it('I6: accepts a no-break space after "Prompted"', async () => {
+  it('joins multiple text[].data entries with \\n\\n', async () => {
+    const r = await geminiReader.read(await openFx('gemini'));
+    const assistant = r.conversations[0]!.messages[1]!;
+    expect(assistant.role).toBe('assistant');
+    expect(assistant.text).toBe('Hello! How can I help?\n\nLet me know what you need.');
+  });
+
+  it('handles user-only conversation (no system_turn, no assistant message, no warning)', async () => {
+    const r = await geminiReader.read(await openFx('gemini'));
+    const c = r.conversations[1]!;
+    expect(c.originalId).toBe('conversation_002');
+    expect(c.messages.map((m) => m.role)).toEqual(['user']);
+    expect(r.warnings.some((w) => w.originalId === 'conversation_002' && /skipped/i.test(w.message))).toBe(false);
+  });
+
+  it('warns and skips an unrecognised turn type', async () => {
+    const r = await geminiReader.read(await openFx('gemini'));
+    const c = r.conversations[2]!;
+    expect(c.originalId).toBe('conversation_003');
+    // Should still have user and assistant messages; tool_turn is skipped with a warning
+    expect(c.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(r.warnings.some((w) => w.originalId === 'conversation_003' && /unrecognised turn/i.test(w.message))).toBe(true);
+  });
+
+  it('sets originalId to the filename stem', async () => {
+    const r = await geminiReader.read(await openFx('gemini'));
+    expect(r.conversations.map((c) => c.originalId)).toEqual([
+      'conversation_001',
+      'conversation_002',
+      'conversation_003',
+    ]);
+  });
+
+  it('sets pinned: null and project: null', async () => {
+    const r = await geminiReader.read(await openFx('gemini'));
+    for (const c of r.conversations) {
+      expect(c.pinned).toBeNull();
+      expect(c.project).toBeNull();
+    }
+  });
+
+  it('warns and skips a file that is not valid JSON', async () => {
+    const f = await tmpExport('Conversation History/conversation_9001.txt', '{not valid json');
+    const r = await geminiReader.read(f);
+    expect(r.conversations).toHaveLength(0);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]!.kind).toBe('skipped-conversation');
+    expect(r.warnings[0]!.message).toMatch(/not valid JSON/);
+  });
+
+  it('warns and skips a file missing conversation_turns', async () => {
     const f = await tmpExport(
-      'Gemini Apps/MyActivity.json',
-      JSON.stringify([{ title: 'Prompted\u00a0Hola', time: '2024-01-01T00:00:00Z' }]),
+      'Conversation History/conversation_9002.txt',
+      JSON.stringify({ title: 'x', creation_time: '2024-01-01T00:00:00Z', last_modification_time: '2024-01-01T00:00:00Z' }),
     );
     const r = await geminiReader.read(f);
-    expect(r.conversations[0]!.messages[0]!.text).toBe('Hola');
-    expect(r.warnings).toEqual([]);
+    expect(r.conversations).toHaveLength(0);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]!.kind).toBe('skipped-conversation');
+    expect(r.warnings[0]!.message).toMatch(/missing conversation_turns/);
   });
 
-  it('I6: notes when a Takeout with entries yields no recognised prompts', async () => {
+  it('warns and skips a conversation whose turns produce no messages', async () => {
     const f = await tmpExport(
-      'Gemini Apps/MyActivity.json',
-      JSON.stringify([{ title: 'Solicitaste algo', time: '2024-01-01T00:00:00Z' }]),
+      'Conversation History/conversation_9003.txt',
+      JSON.stringify({
+        conversation_turns: [{ tool_turn: { data: 'x', turn_index: 0, turn_last_modified: '2024-01-01T00:00:00Z' } }],
+        creation_time: '2024-01-01T00:00:00Z',
+        last_modification_time: '2024-01-01T00:00:00Z',
+        title: 'empty',
+      }),
     );
     const r = await geminiReader.read(f);
-    expect(r.conversations).toEqual([]);
-    expect(r.warnings.map((w) => w.kind)).toEqual(['skipped-item', 'note']);
-    expect(r.warnings[1]!.message).toBe(
-      "No Gemini prompts were recognised in this Takeout; it may be in a language this version doesn't support yet.",
-    );
-    const empty = await geminiReader.read(await tmpExport('Gemini Apps/MyActivity.json', '[]'));
-    expect(empty.warnings).toEqual([]);
+    expect(r.conversations).toHaveLength(0);
+    const skipped = r.warnings.filter((w) => w.kind === 'skipped-conversation');
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]!.message).toMatch(/no messages/);
   });
 
-  it('throws on unparseable or non-array files', async () => {
-    await expect(geminiReader.read(await tmpExport('Gemini Apps/MyActivity.json', '{'))).rejects.toThrow(/Cannot parse/);
-    await expect(geminiReader.read(await tmpExport('Gemini Apps/MyActivity.json', '{}'))).rejects.toThrow(/not a Gemini/);
+  it('warns on missing or unparseable timestamps', async () => {
+    const f = await tmpExport(
+      'Conversation History/conversation_9004.txt',
+      JSON.stringify({
+        conversation_turns: [{ user_turn: { prompt: 'hi', turn_index: 0, turn_last_modified: '2024-01-01T00:00:00Z' } }],
+        creation_time: 'not-a-date',
+        last_modification_time: null,
+        title: 'bad time',
+      }),
+    );
+    const r = await geminiReader.read(f);
+    expect(r.conversations).toHaveLength(1);
+    const tsWarnings = r.warnings.filter((w) => /creation_time|last_modification_time/.test(w.message));
+    expect(tsWarnings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('throws when no conversation files are found', async () => {
+    const f = await tmpExport('some/other/file.txt', 'hello');
+    await expect(geminiReader.read(f)).rejects.toThrow(/No Gemini conversation files found/);
   });
 });
