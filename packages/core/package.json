@@ -1,0 +1,25 @@
+{
+  "name": "@ai-history-migrator/core",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": { "migrate": "dist/cli.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "commander": "^12.1.0",
+    "html-to-text": "^9.0.5",
+    "yauzl": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/html-to-text": "^9.0.4",
+    "@types/node": "^22.0.0",
+    "@types/yauzl": "^2.10.3",
+    "@types/yazl": "^2.4.5",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0",
+    "yazl": "^3.3.1"
+  }
+}
