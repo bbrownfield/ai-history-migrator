@@ -114,4 +114,18 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByText('Choose services'))
     expect(useStore.getState().activeStage).toBe(2)
   })
+
+  it('active stage row has the blue accent class; non-active rows do not', () => {
+    useStore.setState({ activeStage: 2 })
+    const { container } = render(<Sidebar />)
+    const rows = container.querySelectorAll('[class*="border-blue-500"]')
+    // Only one row should have the blue accent
+    expect(rows).toHaveLength(1)
+    // That row should contain the stage 2 name
+    expect(rows[0].textContent).toContain('Request exports')
+    // Stage 1 row should not have the blue accent
+    const stage1Text = screen.getByText('Choose services')
+    const stage1Row = stage1Text.closest('[class]')
+    expect(stage1Row?.className ?? '').not.toContain('border-blue-500')
+  })
 })

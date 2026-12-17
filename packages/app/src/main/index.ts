@@ -59,6 +59,9 @@ ipcMain.handle('dialog:open-directory', async () => {
   return result.canceled ? null : result.filePaths[0] ?? null
 })
 
+ipcMain.handle('win:close', () => { BrowserWindow.getFocusedWindow()?.close() })
+ipcMain.handle('win:minimize', () => { BrowserWindow.getFocusedWindow()?.minimize() })
+
 ipcMain.handle('package:build', async (_event, archivePath: string, dest: string) => {
   const outDir = join(archivePath, 'packages', dest)
   mkdirSync(outDir, { recursive: true })

@@ -14,5 +14,8 @@ interface Window {
       checklist: Array<{ id: string; text: string; autoVerified: boolean }>;
     }>;
     openOutputFolder: (path: string) => Promise<void>;
+    platform: string;
+    closeWindow: () => Promise<void>;
+    minimizeWindow: () => Promise<void>;
   };
 }
