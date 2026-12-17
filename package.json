@@ -2,10 +2,13 @@
   "name": "ai-history-migrator",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "vitest run",
-    "build": "tsc -b packages/core"
+    "build": "tsc -b packages/core",
+    "typecheck": "tsc --noEmit -p packages/core/tsconfig.test.json"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
