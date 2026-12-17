@@ -1,4 +1,5 @@
 import React from 'react'
+import Sidebar from './components/Sidebar'
 
 export default function App(): React.JSX.Element {
   return (
@@ -11,8 +12,11 @@ export default function App(): React.JSX.Element {
           AI History Migrator
         </span>
       </div>
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-gray-500 text-base">Dashboard coming in Task 2.</p>
+      <div className="flex-1 flex overflow-hidden">
+        <Sidebar />
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-gray-500 text-base">Stage panel coming in Task 3.</p>
+        </div>
       </div>
     </div>
   )

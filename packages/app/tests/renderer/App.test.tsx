@@ -12,7 +12,7 @@ describe('App', () => {
 
   it('shows placeholder text', () => {
     render(<App />)
-    expect(screen.getByText('Dashboard coming in Task 2.')).toBeTruthy()
+    expect(screen.getByText('Stage panel coming in Task 3.')).toBeTruthy()
   })
 
   it('header element has the drag class', () => {
