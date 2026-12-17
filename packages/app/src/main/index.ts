@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'path'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
@@ -52,6 +52,10 @@ ipcMain.handle('import:start', (_event, archivePath: string, serviceIds: string[
   return importHandlers.handleStart(archivePath, serviceIds)
 })
 ipcMain.handle('import:stop', () => { importHandlers.handleStop() })
+ipcMain.handle('dialog:open-directory', async () => {
+  const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })
+  return result.canceled ? null : result.filePaths[0] ?? null
+})
 
 app.whenReady().then(() => {
   createWindow()

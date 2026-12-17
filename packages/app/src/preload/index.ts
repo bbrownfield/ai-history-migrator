@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('import:progress', (_event, data) => cb(data));
     return () => ipcRenderer.removeAllListeners('import:progress');
   },
+  openDirectory: () => ipcRenderer.invoke('dialog:open-directory'),
 });

@@ -8,5 +8,6 @@ interface Window {
     startWatching: (archivePath: string, serviceIds: string[]) => Promise<void>;
     stopWatching: () => Promise<void>;
     onImportProgress: (cb: (data: ImportProgressData) => void) => () => void;
+    openDirectory: () => Promise<string | null>;
   };
 }
