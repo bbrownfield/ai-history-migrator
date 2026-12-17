@@ -3,6 +3,8 @@ import { join } from 'path'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
 import { handleOpenExternal } from './shellHandlers'
+import { createImportHandlers } from './importHandlers'
+import { importExport as coreImportExport, ArchiveStore } from '@ai-history-migrator/core'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -29,9 +31,27 @@ function createWindow(): void {
 const store = new Store()
 const stateHandlers = createStateHandlers(store as import('./stateHandlers').StateStore)
 
+const importHandlers = createImportHandlers({
+  getWebContents: () => BrowserWindow.getAllWindows()[0]?.webContents,
+  importExport: async (filePath: string, archivePath: string) => {
+    const archiveStore = new ArchiveStore(archivePath)
+    const report = await coreImportExport(filePath, archiveStore)
+    return {
+      added: report.added,
+      updated: report.updated,
+      unchanged: report.unchanged,
+      skipped: report.skipped,
+    }
+  },
+})
+
 ipcMain.handle('state:load', () => stateHandlers.load())
 ipcMain.handle('state:save', (_event, state) => { stateHandlers.save(state) })
 ipcMain.handle('open-external', (_event, url: string) => { handleOpenExternal(shell, url) })
+ipcMain.handle('import:start', (_event, archivePath: string, serviceIds: string[]) => {
+  return importHandlers.handleStart(archivePath, serviceIds)
+})
+ipcMain.handle('import:stop', () => { importHandlers.handleStop() })
 
 app.whenReady().then(() => {
   createWindow()
