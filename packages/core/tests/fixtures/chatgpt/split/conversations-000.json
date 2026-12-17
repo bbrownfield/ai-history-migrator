@@ -1,0 +1,110 @@
+[
+ {
+  "id": "conv-a",
+  "title": "Regenerated reply",
+  "create_time": 1710239000.5,
+  "update_time": 1710239500.0,
+  "current_node": "a3",
+  "is_starred": true,
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "sys"
+    ],
+    "message": null
+   },
+   "sys": {
+    "id": "sys",
+    "parent": "root",
+    "children": [
+     "u1"
+    ],
+    "message": {
+     "author": {
+      "role": "system"
+     },
+     "create_time": null,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       ""
+      ]
+     },
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     }
+    }
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "sys",
+    "children": [
+     "a2",
+     "a3"
+    ],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Hello there"
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "a2": {
+    "id": "a2",
+    "parent": "u1",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239002,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "First answer"
+      ]
+     },
+     "metadata": {
+      "model_slug": "gpt-4"
+     }
+    }
+   },
+   "a3": {
+    "id": "a3",
+    "parent": "u1",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239003,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Second answer"
+      ]
+     },
+     "metadata": {
+      "model_slug": "gpt-4o"
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "conv-nomap",
+  "title": "Broken",
+  "create_time": 1710400000,
+  "update_time": 1710400000,
+  "current_node": "x"
+ }
+]
