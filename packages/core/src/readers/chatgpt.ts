@@ -25,10 +25,11 @@ interface Node {
   message: Json | null;
 }
 
-const iso = (seconds: unknown): string | null =>
-  typeof seconds === 'number' && Number.isFinite(seconds)
-    ? new Date(Math.round(seconds * 1000)).toISOString()
-    : null;
+const iso = (seconds: unknown): string | null => {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return null;
+  const d = new Date(Math.round(seconds * 1000));
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
 
 function partText(part: unknown): string {
   if (typeof part === 'string') return part;
@@ -211,11 +212,10 @@ export const chatgptReader: Reader = {
       if (!Array.isArray(parsed)) {
         throw new Error(`${path} is not a ChatGPT conversation list (expected a JSON array)`);
       }
-      const objects = parsed.filter(isObj);
-      if (objects.length > 0 && !objects.some((o) => 'mapping' in o)) {
-        throw new Error(`${path} does not look like a ChatGPT export (no "mapping" in any conversation)`);
-      }
-      rawConversations.push(...objects);
+      rawConversations.push(...parsed.filter(isObj));
+    }
+    if (rawConversations.length > 0 && !rawConversations.some((o) => 'mapping' in o)) {
+      throw new Error('Conversation files do not look like a ChatGPT export (no "mapping" in any conversation)');
     }
 
     const hasPinFields = rawConversations.some(
@@ -223,13 +223,32 @@ export const chatgptReader: Reader = {
     );
     const warnings: ReadWarning[] = [];
     const conversations: Conversation[] = [];
-    const seen = new Set<string>();
+    const byId = new Map<string, Conversation>();
     for (const raw of rawConversations) {
-      const c = convertConversation(raw, warnings, hasPinFields);
-      if (!c || seen.has(c.originalId)) continue;
-      seen.add(c.originalId);
-      conversations.push(c);
+      let c: Conversation | null;
+      try {
+        c = convertConversation(raw, warnings, hasPinFields);
+      } catch (e) {
+        const id = raw.id ?? raw.conversation_id;
+        warnings.push({
+          originalId: typeof id === 'string' ? id : null,
+          message: `Skipped: unexpected error converting conversation: ${(e as Error).message}`,
+        });
+        continue;
+      }
+      if (!c) continue;
+      const prev = byId.get(c.originalId);
+      if (prev) {
+        const keepNew = c.updatedAt > prev.updatedAt;
+        warnings.push({
+          originalId: c.originalId,
+          message: `Duplicate conversation id across files; kept the copy with the later update_time`,
+        });
+        if (!keepNew) continue;
+      }
+      byId.set(c.originalId, c);
     }
+    conversations.push(...byId.values());
     conversations.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return { conversations, profile: [], warnings };
   },

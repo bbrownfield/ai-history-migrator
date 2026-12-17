@@ -123,6 +123,42 @@ describe('chatgptReader.read', () => {
 
   it('throws a clear error on content that is not ChatGPT-shaped', async () => {
     const f = await tmpFolder({ 'conversations-000.json': JSON.stringify([{ uuid: 'x', chat_messages: [] }]) });
-    await expect(chatgptReader.read(f)).rejects.toThrow(/does not look like a ChatGPT export/);
+    await expect(chatgptReader.read(f)).rejects.toThrow(/do not look like a ChatGPT export/);
+  });
+
+  it('warns (does not abort) on a split file holding only a broken conversation', async () => {
+    const good = (await openFx('split')).readText('conversations-000.json');
+    const f = await tmpFolder({
+      'conversations-000.json': await good,
+      'conversations-001.json': JSON.stringify([{ id: 'x', title: 'Broken', create_time: 1 }]),
+    });
+    const r = await chatgptReader.read(f);
+    expect(r.conversations.map((c) => c.originalId)).toEqual(['conv-a']);
+    expect(r.warnings.map((w) => w.originalId)).toContain('x');
+  });
+
+  it('warns on out-of-range timestamps instead of throwing', async () => {
+    const f = await tmpFolder({
+      'conversations-000.json': JSON.stringify([{ id: 'big', title: 't', create_time: 1e20, mapping: {} }]),
+    });
+    const r = await chatgptReader.read(f);
+    expect(r.conversations).toEqual([]);
+    expect(r.warnings[0]!.originalId).toBe('big');
+  });
+
+  it('warns on duplicate ids across files and keeps the later update_time', async () => {
+    const conv = (upd: number, text: string) => ({
+      id: 'dup', title: 't', create_time: 1710000000, update_time: upd, current_node: 'u',
+      mapping: { r: { id: 'r', parent: null, children: ['u'], message: null },
+        u: { id: 'u', parent: 'r', children: [], message: { author: { role: 'user' }, create_time: 1, content: { content_type: 'text', parts: [text] }, metadata: {} } } },
+    });
+    const f = await tmpFolder({
+      'conversations-000.json': JSON.stringify([conv(1710000500, 'newer')]),
+      'conversations-001.json': JSON.stringify([conv(1710000100, 'older')]),
+    });
+    const r = await chatgptReader.read(f);
+    expect(r.conversations).toHaveLength(1);
+    expect(r.conversations[0]!.messages[0]!.text).toBe('newer');
+    expect(r.warnings.filter((w) => w.originalId === 'dup')).toHaveLength(1);
   });
 });
