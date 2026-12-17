@@ -114,6 +114,8 @@ describe('writePackage', () => {
       { source: 'claude', kind: 'custom_instructions', text: 'Be brief' },
     ]);
     const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
+    expect(m.memoryFile).toBe('memory.txt');
+    expect(m.startersFile).toBe('pinned-starters.md');
     expect(m.starters.map((s) => s.archiveId)).toEqual([p0.archiveId, p1.archiveId]);
     const starters = readFileSync(join(out, 'pinned-starters.md'), 'utf8');
     expect(starters.split('\n---\n')).toHaveLength(2);
@@ -134,6 +136,7 @@ describe('writePackage', () => {
     store.upsert(conv('a', 'chatgpt', 'x', { pinned: true }));
     const m = await writePackage(store, { destination: 'claude', outDir: out, now: NOW });
     expect(existsSync(join(out, 'memory.txt'))).toBe(false);
+    expect(m.memoryFile).toBeNull();
     expect(m.checklist.some((s) => s.id === 'import-memory')).toBe(false);
     expect(m.checklist.every((s) => !s.text.includes(m.masterCheckCode))).toBe(true);
     store.addProfile([{ source: 'chatgpt', kind: 'memory', text: 'm' }]);
@@ -145,6 +148,8 @@ describe('writePackage', () => {
   test('empty selection', async () => {
     const m = await writePackage(store, { destination: 'claude', outDir: out, now: NOW });
     expect(m.files).toEqual([]);
+    expect(m.startersFile).toBeNull();
+    expect(existsSync(join(out, 'pinned-starters.md'))).toBe(false);
     expect(m.checklist).toEqual([
       { id: 'nothing-to-migrate', text: 'Nothing to migrate from the selected sources.', verify: 'manual' },
     ]);

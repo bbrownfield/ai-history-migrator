@@ -23,6 +23,10 @@ export interface PackageManifest {
   createdAt: string;
   masterCheckCode: string;
   files: string[];
+  /** 'memory.txt' when written, else null. */
+  memoryFile: string | null;
+  /** 'pinned-starters.md' when written (there are pinned threads), else null. */
+  startersFile: string | null;
   full: string[];
   summarized: string[];
   starters: { archiveId: string; checkCode: string }[];
@@ -136,12 +140,14 @@ export async function writePackage(store: ArchiveStore, opts: PackageOptions): P
     createdAt,
     masterCheckCode,
     files,
+    memoryFile: memory !== null ? 'memory.txt' : null,
+    startersFile: starterTexts.length > 0 ? 'pinned-starters.md' : null,
     full: plan.full,
     summarized: plan.summarized,
     starters,
     checklist: [],
   };
-  manifest.checklist = checklistFor(destination, manifest, memory !== null);
+  manifest.checklist = checklistFor(destination, manifest);
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   return manifest;
 }

@@ -34,9 +34,9 @@ const MEMORY: Record<ServiceId, string> = {
 
 export const NOTHING_TO_MIGRATE = 'Nothing to migrate from the selected sources.';
 
-/** Steps for the destination; the memory step appears only when memory.txt was written. */
-export function checklistFor(dest: ServiceId, m: PackageManifest, hasMemory = false): ChecklistStep[] {
-  const memory: ChecklistStep[] = hasMemory
+/** Steps for the destination; the memory step appears only when the manifest has a memoryFile. */
+export function checklistFor(dest: ServiceId, m: PackageManifest): ChecklistStep[] {
+  const memory: ChecklistStep[] = m.memoryFile !== null
     ? [{ id: 'import-memory', text: MEMORY[dest], verify: 'manual' }]
     : [];
   if (m.files.length === 0) {
