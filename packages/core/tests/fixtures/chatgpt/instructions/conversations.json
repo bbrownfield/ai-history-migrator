@@ -1,0 +1,270 @@
+[
+ {
+  "id": "conv-ci-1",
+  "title": "conv-ci-1",
+  "create_time": 1710239000,
+  "update_time": 1710239500,
+  "current_node": "a1",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "sys"
+    ],
+    "message": null
+   },
+   "sys": {
+    "id": "sys",
+    "parent": "root",
+    "children": [
+     "u1"
+    ],
+    "message": {
+     "author": {
+      "role": "system"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "user_editable_context",
+      "user_profile": "I am a teacher in Lisbon.",
+      "user_instructions": "Answer briefly."
+     },
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     }
+    }
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "sys",
+    "children": [
+     "t1"
+    ],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Hi"
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "t1": {
+    "id": "t1",
+    "parent": "u1",
+    "children": [
+     "r1"
+    ],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "thoughts",
+      "thoughts": [
+       {
+        "summary": "x",
+        "content": "thinking"
+       }
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "r1": {
+    "id": "r1",
+    "parent": "t1",
+    "children": [
+     "b1"
+    ],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "reasoning_recap",
+      "content": "Thought for 3s"
+     },
+     "metadata": {}
+    }
+   },
+   "b1": {
+    "id": "b1",
+    "parent": "r1",
+    "children": [
+     "e1"
+    ],
+    "message": {
+     "author": {
+      "role": "tool"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "tether_browsing_display",
+      "result": "Search results text",
+      "summary": null
+     },
+     "metadata": {}
+    }
+   },
+   "e1": {
+    "id": "e1",
+    "parent": "b1",
+    "children": [
+     "a1"
+    ],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       ""
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "a1": {
+    "id": "a1",
+    "parent": "e1",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Hello"
+      ]
+     },
+     "metadata": {}
+    }
+   }
+  }
+ },
+ {
+  "id": "conv-ci-2",
+  "title": "conv-ci-2",
+  "create_time": 1710239000,
+  "update_time": 1710239500,
+  "current_node": "u1",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "sys"
+    ],
+    "message": null
+   },
+   "sys": {
+    "id": "sys",
+    "parent": "root",
+    "children": [
+     "u1"
+    ],
+    "message": {
+     "author": {
+      "role": "system"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "user_editable_context",
+      "user_profile": "I am a teacher in Lisbon.",
+      "user_instructions": "Answer briefly."
+     },
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     }
+    }
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "sys",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Again"
+      ]
+     },
+     "metadata": {}
+    }
+   }
+  }
+ },
+ {
+  "id": "conv-ci-3",
+  "title": "conv-ci-3",
+  "create_time": 1710239000,
+  "update_time": 1710239500,
+  "current_node": "u1",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "sys"
+    ],
+    "message": null
+   },
+   "sys": {
+    "id": "sys",
+    "parent": "root",
+    "children": [
+     "u1"
+    ],
+    "message": {
+     "author": {
+      "role": "system"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "user_editable_context",
+      "user_profile": "",
+      "user_instructions": "Use metric units."
+     },
+     "metadata": {
+      "is_visually_hidden_from_conversation": true
+     }
+    }
+   },
+   "u1": {
+    "id": "u1",
+    "parent": "sys",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710239001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Third"
+      ]
+     },
+     "metadata": {}
+    }
+   }
+  }
+ }
+]

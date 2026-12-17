@@ -3,6 +3,7 @@ import type {
   Conversation,
   ExportFiles,
   Message,
+  ProfileItem,
   Reader,
   ReadResult,
   ReadWarning,
@@ -39,6 +40,46 @@ function partText(part: unknown): string {
     return `[${type}]`;
   }
   return '';
+}
+
+/** Content types whose text is read by messageText. */
+const TEXT_TYPES = new Set(['text', 'multimodal_text', 'code']);
+/** Content types that carry nothing to keep in the transcript (custom instructions are read separately). */
+const IGNORED_TYPES = new Set(['thoughts', 'reasoning_recap', 'user_editable_context']);
+
+/** True when some field other than content_type holds a non-empty value. */
+function hasPayload(content: Json): boolean {
+  return Object.entries(content).some(([k, v]) => {
+    if (k === 'content_type' || v === null || v === undefined) return false;
+    if (typeof v === 'string') return v.trim() !== '';
+    if (Array.isArray(v)) return v.length > 0;
+    if (isObj(v)) return Object.keys(v).length > 0;
+    return true;
+  });
+}
+
+/**
+ * Custom instructions ("About me" / "How to respond") from user_editable_context
+ * system nodes. Field names follow the observed export format.
+ */
+function customInstructions(raw: Json): ProfileItem[] {
+  if (!isObj(raw.mapping)) return [];
+  const out: ProfileItem[] = [];
+  for (const node of Object.values(raw.mapping)) {
+    if (!isObj(node) || !isObj(node.message) || !isObj(node.message.content)) continue;
+    const content = node.message.content;
+    if (content.content_type !== 'user_editable_context') continue;
+    for (const [field, label] of [
+      ['user_profile', 'About me'],
+      ['user_instructions', 'How to respond'],
+    ] as const) {
+      const v = content[field];
+      if (typeof v === 'string' && v.trim() !== '') {
+        out.push({ source: 'chatgpt', kind: 'custom_instructions', text: `${label}: ${v}` });
+      }
+    }
+  }
+  return out;
 }
 
 function messageText(content: unknown): string {
@@ -95,16 +136,16 @@ function convertConversation(
   const idRaw = raw.id ?? raw.conversation_id;
   const originalId = typeof idRaw === 'string' && idRaw !== '' ? idRaw : null;
   if (originalId === null) {
-    warnings.push({ originalId: null, message: 'Skipped a conversation with no id' });
+    warnings.push({ kind: 'skipped-conversation', originalId: null, message: 'Skipped a conversation with no id' });
     return null;
   }
   if (!isObj(raw.mapping)) {
-    warnings.push({ originalId, message: 'Skipped: conversation has no message mapping' });
+    warnings.push({ kind: 'skipped-conversation', originalId, message: 'Skipped: conversation has no message mapping' });
     return null;
   }
   const createdAt = iso(raw.create_time);
   if (createdAt === null) {
-    warnings.push({ originalId, message: 'Skipped: conversation has no valid create_time' });
+    warnings.push({ kind: 'skipped-conversation', originalId, message: 'Skipped: conversation has no valid create_time' });
     return null;
   }
 
@@ -116,7 +157,7 @@ function convertConversation(
     const fallback = leaves[leaves.length - 1];
     if (fallback) {
       current = fallback.id;
-      warnings.push({ originalId, message: 'current_node missing; used the last leaf as the main branch' });
+      warnings.push({ kind: 'note', originalId, message: 'current_node missing; used the last leaf as the main branch' });
     }
   }
   const mainPath = current === null ? [] : pathTo(nodes, current);
@@ -134,13 +175,27 @@ function convertConversation(
       const role = normaliseRole(author.role);
       if (role === null) {
         warnings.push({
+          kind: 'skipped-item',
           originalId,
           message: `Skipped node ${id}: unknown role ${JSON.stringify(author.role ?? null)}`,
         });
         continue;
       }
       const text = messageText(msg.content);
-      if (text.trim() === '') continue;
+      if (text.trim() === '') {
+        const content = msg.content;
+        if (isObj(content)) {
+          const type = typeof content.content_type === 'string' ? content.content_type : 'unknown';
+          if (!TEXT_TYPES.has(type) && !IGNORED_TYPES.has(type) && hasPayload(content)) {
+            warnings.push({
+              kind: 'skipped-item',
+              originalId,
+              message: `Skipped node ${id}: content type ${JSON.stringify(type)} is not supported yet`,
+            });
+          }
+        }
+        continue;
+      }
       emitted.add(id);
       out.push({
         order: out.length,
@@ -157,7 +212,7 @@ function convertConversation(
 
   const messages = convert(mainPath, 'main');
   if (messages.length === 0) {
-    warnings.push({ originalId, message: 'Skipped: conversation has no messages' });
+    warnings.push({ kind: 'skipped-conversation', originalId, message: 'Skipped: conversation has no messages' });
     return null;
   }
 
@@ -224,13 +279,16 @@ export const chatgptReader: Reader = {
     const warnings: ReadWarning[] = [];
     const conversations: Conversation[] = [];
     const byId = new Map<string, Conversation>();
+    const profile = new Map<string, ProfileItem>();
     for (const raw of rawConversations) {
+      for (const item of customInstructions(raw)) profile.set(item.text, item);
       let c: Conversation | null;
       try {
         c = convertConversation(raw, warnings, hasPinFields);
       } catch (e) {
         const id = raw.id ?? raw.conversation_id;
         warnings.push({
+          kind: 'skipped-conversation',
           originalId: typeof id === 'string' ? id : null,
           message: `Skipped: unexpected error converting conversation: ${(e as Error).message}`,
         });
@@ -241,6 +299,7 @@ export const chatgptReader: Reader = {
       if (prev) {
         const keepNew = c.updatedAt > prev.updatedAt;
         warnings.push({
+          kind: 'note',
           originalId: c.originalId,
           message: `Duplicate conversation id across files; kept the copy with the later update_time`,
         });
@@ -250,6 +309,6 @@ export const chatgptReader: Reader = {
     }
     conversations.push(...byId.values());
     conversations.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    return { conversations, profile: [], warnings };
+    return { conversations, profile: [...profile.values()], warnings };
   },
 };

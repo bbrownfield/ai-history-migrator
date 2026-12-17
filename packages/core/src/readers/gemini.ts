@@ -6,7 +6,8 @@ import type { Attachment, Conversation, ExportFiles, Message, Reader, ReadResult
 export const GEMINI_SESSION_GAP_MINUTES = 30;
 
 const ACTIVITY_FILE = /(^|\/)(Gemini Apps|Gemini)\/MyActivity\.json$/;
-const PROMPT_PREFIX = 'Prompted ';
+/** English Takeout titles prompts "Prompted <text>"; the space may be a no-break space. */
+const PROMPT_PREFIX = /^Prompted[\s\u00a0]+/;
 const TITLE_MAX = 60;
 
 type Json = Record<string, unknown>;
@@ -60,8 +61,8 @@ export const geminiReader: Reader = {
     }
 
     const warnings: ReadWarning[] = [];
-    const warn = (message: string): void => {
-      warnings.push({ originalId: null, message });
+    const warn = (message: string, count?: number): void => {
+      warnings.push({ kind: 'skipped-item', originalId: null, message, ...(count === undefined ? {} : { count }) });
     };
 
     const exchanges: Exchange[] = [];
@@ -75,7 +76,8 @@ export const geminiReader: Reader = {
         warn(`Skipped activity entry #${i}${typeof entry.time === 'string' ? ` (${entry.time})` : ''}: no title`);
         return;
       }
-      if (!entry.title.startsWith(PROMPT_PREFIX)) {
+      const prefix = PROMPT_PREFIX.exec(entry.title);
+      if (prefix === null) {
         notExchanges++;
         return;
       }
@@ -114,7 +116,7 @@ export const geminiReader: Reader = {
       exchanges.push({
         time,
         ms,
-        prompt: decodeEntities(entry.title.slice(PROMPT_PREFIX.length)).trim(),
+        prompt: decodeEntities(entry.title.slice(prefix[0].length)).trim(),
         reply: parts.join('\n\n'),
         files,
       });
@@ -122,7 +124,16 @@ export const geminiReader: Reader = {
     if (notExchanges > 0) {
       warn(
         `Skipped ${notExchanges} activity entr${notExchanges === 1 ? 'y' : 'ies'} that ${notExchanges === 1 ? 'is' : 'are'} not prompts (e.g. "Used Gemini Apps", feedback)`,
+        notExchanges,
       );
+    }
+    if (parsed.length > 0 && exchanges.length === 0) {
+      warnings.push({
+        kind: 'note',
+        originalId: null,
+        message:
+          "No Gemini prompts were recognised in this Takeout; it may be in a language this version doesn't support yet.",
+      });
     }
 
     // Takeout lists newest first: reverse so equal times keep their original order, then sort oldest first.
@@ -149,7 +160,7 @@ export const geminiReader: Reader = {
         let text = ex.prompt;
         for (const f of ex.files) text += `${text === '' ? '' : '\n\n'}[attachment: ${f}]`;
         if (text.trim() === '' && ex.reply === '') {
-          warnings.push({ originalId, message: `Skipped an exchange at ${ex.time}: empty prompt and no reply` });
+          warnings.push({ kind: 'skipped-item', originalId, message: `Skipped an exchange at ${ex.time}: empty prompt and no reply` });
           continue;
         }
         messages.push({ order: messages.length, role: 'user', text, time: ex.time, model: null, branch: 'main', attachments });
@@ -158,7 +169,7 @@ export const geminiReader: Reader = {
         }
       }
       if (messages.length === 0) {
-        warnings.push({ originalId, message: 'Skipped: conversation has no messages' });
+        warnings.push({ kind: 'skipped-conversation', originalId, message: 'Skipped: conversation has no messages' });
         continue;
       }
       const titleSource = first.prompt.replace(/\s+/g, ' ');

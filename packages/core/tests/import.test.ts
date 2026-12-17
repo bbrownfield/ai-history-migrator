@@ -64,15 +64,25 @@ test('detectReader returns null when nothing matches', async () => {
   expect(detectReader(files)).toBeNull();
 });
 
-test('reader warnings appear in the report and count as skipped', async () => {
+test('I4: skipped counts skipped conversations (by count), not item skips or notes', async () => {
   const fake: Reader = {
     service: 'claude',
     detect: () => true,
-    read: async () => ({ conversations: [], profile: [], warnings: [{ originalId: 'a', message: 'bad' }, { originalId: 'b', message: 'worse' }] }),
+    read: async () => ({
+      conversations: [],
+      profile: [],
+      warnings: [
+        { kind: 'skipped-conversation', originalId: 'a', message: 'bad' },
+        { kind: 'skipped-conversation', originalId: null, message: 'Skipped 3 entries', count: 3 },
+        { kind: 'skipped-item', originalId: 'b', message: 'lost a message' },
+        { kind: 'skipped-item', originalId: null, message: 'Skipped 9 entries', count: 9 },
+        { kind: 'note', originalId: 'c', message: 'fallback' },
+      ],
+    }),
   };
   const r = await importExport(fx('claude'), store, [fake]);
-  expect(r.skipped).toBe(2);
-  expect(r.warnings).toHaveLength(2);
+  expect(r.skipped).toBe(4);
+  expect(r.warnings).toHaveLength(5);
 });
 
 test('a conversation that fails to store is skipped and the rest import', async () => {
@@ -102,6 +112,7 @@ test('a conversation that fails to store is skipped and the rest import', async 
   expect(r.skipped).toBe(1);
   expect(r.warnings).toHaveLength(1);
   expect(r.warnings[0]!.originalId).toBe('broken');
+  expect(r.warnings[0]!.kind).toBe('skipped-conversation');
   expect(r.warnings[0]!.message).toMatch(/UNIQUE|constraint/i);
 });
 

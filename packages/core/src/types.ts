@@ -51,9 +51,19 @@ export interface ProfileItem {
   text: string;
 }
 
+/**
+ * skipped-conversation: a whole conversation was not imported.
+ * skipped-item: part of one (a message, attachment, project, memory or activity entry) was not imported.
+ * note: nothing was lost (a fallback was used, a duplicate resolved, or similar).
+ */
+export type ReadWarningKind = 'skipped-conversation' | 'skipped-item' | 'note';
+
 export interface ReadWarning {
+  kind: ReadWarningKind;
   originalId: string | null;
   message: string;
+  /** How many things one aggregated warning stands for; absent means one. */
+  count?: number;
 }
 
 export interface ReadResult {

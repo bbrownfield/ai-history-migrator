@@ -21,7 +21,7 @@ export interface ImportReport {
   unchanged: number;
   /** Conversations kept as stored because the export's copy is older. */
   stale: number;
-  /** Reader warnings plus conversations that failed to store. */
+  /** Conversations not imported: skipped-conversation warnings (by count) plus conversations that failed to store. */
   skipped: number;
   warnings: ReadWarning[];
 }
@@ -79,18 +79,20 @@ export async function importExport(
         else if (result === 'updated') updated++;
         else if (result === 'stale') {
           stale++;
-          warnings.push({ originalId: c.originalId, message: 'Kept newer stored copy; this export is older' });
+          warnings.push({ kind: 'note', originalId: c.originalId, message: 'Kept newer stored copy; this export is older' });
         } else unchanged++;
       } catch (e) {
         failed++;
         warnings.push({
+          kind: 'skipped-conversation',
           originalId: c.originalId,
           message: `Could not store conversation: ${e instanceof Error ? e.message : String(e)}`,
         });
       }
     }
     store.addProfile(result.profile);
-    const skipped = result.warnings.length + failed;
+    const skipped =
+      result.warnings.reduce((n, w) => n + (w.kind === 'skipped-conversation' ? (w.count ?? 1) : 0), 0) + failed;
     store.logImport({
       source: reader.service,
       exportPath: path,

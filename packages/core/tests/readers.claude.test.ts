@@ -51,7 +51,7 @@ describe('claudeReader.read', () => {
     expect(a.archiveId).toMatch(/^CLDE-2024-0312-[0-9a-f]{6}$/);
     expect(a.title).toBe('Planning a trip');
     expect(a.pinned).toBe(true);
-    expect(a.project).toBe('proj-1');
+    expect(a.project).toBe('Travel');
     expect(a.messages.map((m) => [m.order, m.role, m.text, m.branch])).toEqual([
       [0, 'user', 'Where should I go?', 'main'],
       [1, 'assistant', 'Try Lisbon.', 'main'],
@@ -138,6 +138,44 @@ describe('claudeReader.read', () => {
     expect(msgs).toMatch(/files entry/);
     expect(msgs).toMatch(/1 project entry/);
     expect(r.warnings.filter((w) => w.originalId === 'w1')).toHaveLength(3);
+    expect(r.warnings.map((w) => [w.kind, w.count])).toEqual(
+      expect.arrayContaining([
+        ['skipped-conversation', 1],
+        ['skipped-item', 1],
+        ['skipped-item', undefined],
+      ]),
+    );
+    expect(r.warnings.filter((w) => w.kind === 'skipped-conversation')).toHaveLength(1);
+    expect(r.warnings.filter((w) => w.kind === 'skipped-item')).toHaveLength(4);
+  });
+
+  it('M2: project is the project name, falling back to the uuid when unknown', async () => {
+    const conv = (id: string, project: string) => ({
+      uuid: id, name: id, created_at: '2024-01-01T00:00:00Z', project_uuid: project,
+      chat_messages: [{ uuid: 'm', sender: 'human', text: 'hi' }],
+    });
+    const f = await tmpFolder({
+      'conversations.json': JSON.stringify([conv('k', 'p-known'), conv('u', 'p-unknown')]),
+      'projects.json': JSON.stringify([{ uuid: 'p-known', name: 'Garden' }]),
+    });
+    const r = await claudeReader.read(f);
+    expect(r.conversations.map((c) => [c.originalId, c.project])).toEqual([['k', 'Garden'], ['u', 'p-unknown']]);
+  });
+
+  it('I4: kinds for conversation skips, notes and duplicates', async () => {
+    const f = await tmpFolder({
+      'conversations.json': JSON.stringify([
+        { uuid: 'nomsg', name: 'n', created_at: '2024-01-01T00:00:00Z', chat_messages: [] },
+        { uuid: 'd', name: 'd', created_at: '2024-01-01T00:00:00Z', updated_at: 'garbage', chat_messages: [{ sender: 'human', text: 'a' }] },
+        { uuid: 'd', name: 'd', created_at: '2024-01-01T00:00:00Z', chat_messages: [{ sender: 'human', text: 'b' }] },
+      ]),
+    });
+    const r = await claudeReader.read(f);
+    expect(r.warnings.map((w) => [w.originalId, w.kind])).toEqual([
+      ['nomsg', 'skipped-conversation'],
+      ['d', 'note'],
+      ['d', 'note'],
+    ]);
   });
 
   it('rejects a non-Claude shape', async () => {

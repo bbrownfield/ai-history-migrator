@@ -151,6 +151,33 @@ describe('geminiReader.read', () => {
     expect(msgs.filter((m) => /no title/.test(m))).toHaveLength(1);
     expect(msgs.filter((m) => /no readable time/.test(m))).toHaveLength(1);
     expect(msgs.filter((m) => /Skipped 2 activity entries/.test(m))).toHaveLength(1);
+    expect(r.warnings.every((w) => w.kind === 'skipped-item')).toBe(true);
+    expect(r.warnings.find((w) => /Skipped 2 activity/.test(w.message))?.count).toBe(2);
+  });
+
+  it('I6: accepts a no-break space after "Prompted"', async () => {
+    const f = await tmpExport(
+      'Gemini Apps/MyActivity.json',
+      JSON.stringify([{ title: 'Prompted\u00a0Hola', time: '2024-01-01T00:00:00Z' }]),
+    );
+    const r = await geminiReader.read(f);
+    expect(r.conversations[0]!.messages[0]!.text).toBe('Hola');
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('I6: notes when a Takeout with entries yields no recognised prompts', async () => {
+    const f = await tmpExport(
+      'Gemini Apps/MyActivity.json',
+      JSON.stringify([{ title: 'Solicitaste algo', time: '2024-01-01T00:00:00Z' }]),
+    );
+    const r = await geminiReader.read(f);
+    expect(r.conversations).toEqual([]);
+    expect(r.warnings.map((w) => w.kind)).toEqual(['skipped-item', 'note']);
+    expect(r.warnings[1]!.message).toBe(
+      "No Gemini prompts were recognised in this Takeout; it may be in a language this version doesn't support yet.",
+    );
+    const empty = await geminiReader.read(await tmpExport('Gemini Apps/MyActivity.json', '[]'));
+    expect(empty.warnings).toEqual([]);
   });
 
   it('throws on unparseable or non-array files', async () => {

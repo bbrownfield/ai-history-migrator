@@ -161,4 +161,52 @@ describe('chatgptReader.read', () => {
     expect(r.conversations[0]!.messages[0]!.text).toBe('newer');
     expect(r.warnings.filter((w) => w.originalId === 'dup')).toHaveLength(1);
   });
+
+  it('I4: tags each warning with its kind', async () => {
+    const r = await chatgptReader.read(await openFx('split'));
+    expect(r.warnings.map((w) => [w.originalId, w.kind]).sort()).toEqual([
+      ['conv-empty', 'skipped-conversation'],
+      ['conv-nomap', 'skipped-conversation'],
+    ]);
+  });
+
+  it('I5: reads custom instructions once each and warns only on unsupported content with a payload', async () => {
+    const r = await chatgptReader.read(await openFx('instructions'));
+    expect(r.profile).toEqual([
+      { source: 'chatgpt', kind: 'custom_instructions', text: 'About me: I am a teacher in Lisbon.' },
+      { source: 'chatgpt', kind: 'custom_instructions', text: 'How to respond: Answer briefly.' },
+      { source: 'chatgpt', kind: 'custom_instructions', text: 'How to respond: Use metric units.' },
+    ]);
+    expect(r.conversations.map((c) => c.originalId)).toEqual(['conv-ci-1', 'conv-ci-2', 'conv-ci-3']);
+    expect(r.conversations[0]!.messages.map((m) => m.text)).toEqual(['Hi', 'Hello']);
+    expect(r.warnings).toEqual([
+      {
+        kind: 'skipped-item',
+        originalId: 'conv-ci-1',
+        message: 'Skipped node b1: content type "tether_browsing_display" is not supported yet',
+      },
+    ]);
+  });
+
+  it('I4: unknown roles are skipped items, duplicates and fallbacks are notes', async () => {
+    const msg = (role: string) => ({ author: { role }, create_time: 1, content: { content_type: 'text', parts: ['x'] }, metadata: {} });
+    const conv = (id: string, upd: number, current: string | null) => ({
+      id, title: 't', create_time: 1710000000, update_time: upd, current_node: current,
+      mapping: { r: { id: 'r', parent: null, children: ['u'], message: null },
+        u: { id: 'u', parent: 'r', children: ['w'], message: msg('user') },
+        w: { id: 'w', parent: 'u', children: [], message: msg('wizard') } },
+    });
+    const f = await tmpFolder({
+      'conversations-000.json': JSON.stringify([conv('a', 1710000500, 'w'), conv('a', 1710000100, 'w'), conv('b', 1710000100, null)]),
+    });
+    const r = await chatgptReader.read(f);
+    const kinds = r.warnings.map((w) => `${w.originalId}:${w.kind}:${w.message.slice(0, 12)}`);
+    expect(kinds).toEqual([
+      'a:skipped-item:Skipped node',
+      'a:skipped-item:Skipped node',
+      'a:note:Duplicate co',
+      'b:note:current_node',
+      'b:skipped-item:Skipped node',
+    ]);
+  });
 });
