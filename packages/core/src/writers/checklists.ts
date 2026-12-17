@@ -61,21 +61,21 @@ export function checklistFor(dest: ServiceId, m: PackageManifest): ChecklistStep
     },
   ];
   for (const s of m.starters) {
-    steps.push({
-      id: `starter-${s.archiveId}`,
-      text: `Start a new chat in ${SERVICE_NAMES[dest]} and paste the starter for ${s.archiveId} from pinned-starters.md. Enter the code the AI replies with.`,
-      verify: 'code',
-      expectedCode: s.checkCode,
-      archiveId: s.archiveId,
-    });
-  }
-  for (const s of m.starters) {
-    steps.push({
-      id: `pin-${s.archiveId}`,
-      text: `Pin the chat you started for ${s.archiveId}.`,
-      verify: 'manual',
-      archiveId: s.archiveId,
-    });
+    steps.push(
+      {
+        id: `starter-${s.archiveId}`,
+        text: `Start a new chat in ${SERVICE_NAMES[dest]} and paste the starter for ${s.archiveId} from pinned-starters.md. Enter the code the AI replies with.`,
+        verify: 'code',
+        expectedCode: s.checkCode,
+        archiveId: s.archiveId,
+      },
+      {
+        id: `pin-${s.archiveId}`,
+        text: `Pin the chat you started for ${s.archiveId}.`,
+        verify: 'manual',
+        archiveId: s.archiveId,
+      },
+    );
   }
   return steps;
 }

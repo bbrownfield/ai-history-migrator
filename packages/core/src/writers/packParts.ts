@@ -11,12 +11,18 @@ const partHeader = (masterCheckCode: string): string =>
   `Migration check code: ${masterCheckCode}\n` +
   'Each conversation below is headed by its Archive ID.\n\n';
 
+/** Largest end <= n that does not split a surrogate pair (may be 0). */
+export function safeEnd(text: string, n: number): number {
+  if (n >= text.length) return text.length;
+  const code = text.charCodeAt(n - 1);
+  return code >= 0xd800 && code <= 0xdbff ? n - 1 : n;
+}
+
 /** Cut index <= max, after the last newline when there is one, never inside a surrogate pair. */
 function cutIndex(text: string, max: number): number {
   const nl = text.lastIndexOf('\n', max - 1);
   if (nl >= 0) return nl + 1;
-  const code = text.charCodeAt(max - 1);
-  return code >= 0xd800 && code <= 0xdbff && max > 1 ? max - 1 : max;
+  return safeEnd(text, max);
 }
 
 /**
@@ -26,6 +32,11 @@ function cutIndex(text: string, max: number): number {
  */
 export function packParts(blocks: PackBlock[], masterCheckCode: string, maxFileChars: number): string[] {
   const header = partHeader(masterCheckCode);
+  const longestId = blocks.reduce((n, b) => Math.max(n, b.archiveId.length), 0);
+  const minimum = header.length + `(continued) Archive ID: ${'x'.repeat(longestId)}\n\n`.length + 1;
+  if (maxFileChars <= minimum) {
+    throw new Error(`maxFileChars (${maxFileChars}) is too small: must exceed ${minimum}`);
+  }
   const parts: string[] = [];
   let cur = header;
   let started = false;
@@ -69,6 +80,10 @@ export function packParts(blocks: PackBlock[], masterCheckCode: string, maxFileC
         break;
       }
       const cut = cutIndex(rest, space);
+      if (cut === 0) {
+        open();
+        continue;
+      }
       cur += sep() + prefix + rest.slice(0, cut);
       hasBody = true;
       rest = rest.slice(cut);

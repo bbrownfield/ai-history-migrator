@@ -126,7 +126,7 @@ describe('writePackage', () => {
     const ids = m.checklist.map((s) => s.id);
     expect(ids).toEqual([
       'create-space', 'upload-files', 'import-memory', 'check-archive',
-      `starter-${p0.archiveId}`, `starter-${p1.archiveId}`, `pin-${p0.archiveId}`, `pin-${p1.archiveId}`,
+      `starter-${p0.archiveId}`, `pin-${p0.archiveId}`, `starter-${p1.archiveId}`, `pin-${p1.archiveId}`,
     ]);
     expect(m.checklist.find((s) => s.id === 'check-archive')).toMatchObject({ verify: 'code', expectedCode: m.masterCheckCode });
     expect(m.checklist.filter((s) => s.verify === 'manual' && s.id.startsWith('pin-'))).toHaveLength(2);
@@ -166,11 +166,59 @@ describe('writePackage', () => {
       `Output folder is not empty: ${out}`,
     );
     expect(readdirSync(out).length).toBeGreaterThan(0);
-    writeFileSync(join(dir, 'x'), '');
+  });
+});
+
+describe('writePackage budget and edge cases', () => {
+  test('total written chars respect the destination budget even with many small messages', async () => {
+    const many = (id: string, i: number): Conversation => {
+      const c = conv(id, 'chatgpt', 'x'.repeat(40), { createdAt: `2024-0${(i % 9) + 1}-10T10:00:00Z` });
+      c.messages = Array.from({ length: 100 }, (_, k) => ({
+        order: k, role: k % 2 ? 'assistant' : 'user', text: 'y'.repeat(40), time: '2024-03-12T10:00:00Z',
+        model: null, branch: 'main', attachments: [],
+      }));
+      return c;
+    };
+    for (let i = 0; i < 300; i++) store.upsert(many(`m${i}`, i));
+    const m = await writePackage(store, { destination: 'claude', outDir: out, now: NOW });
+    const total = m.files.reduce((n, f) => n + readPart(f).length, 0);
+    const { maxTotalChars, maxFiles, maxFileChars } = LIMITS.claude;
+    expect(total).toBeLessThanOrEqual(Math.min(maxTotalChars, maxFiles * maxFileChars));
+    expect(m.summarized.length).toBeGreaterThan(0);
+    expect(m.files.length).toBeLessThanOrEqual(maxFiles);
+  });
+
+  test('full and summarized partition the selected conversations', async () => {
+    for (let i = 0; i < 5; i++) {
+      store.upsert(conv(`c${i}`, 'chatgpt', lines(3_800), { createdAt: `2024-0${i + 1}-10T10:00:00Z` }));
+    }
+    store.upsert(conv('other', 'gemini', 'not selected'));
+    const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
+    const selected = store.list({ sources: ['chatgpt', 'claude'] }).map((c) => c.archiveId).sort();
+    expect([...m.full, ...m.summarized].sort()).toEqual(selected);
+    expect(m.full.filter((id) => m.summarized.includes(id))).toEqual([]);
+  });
+
+  test('outDir that is a file is rejected clearly', async () => {
+    writeFileSync(out, 'x');
+    await expect(writePackage(store, { destination: 'claude', outDir: out, now: NOW })).rejects.toThrow(
+      `Output path is not a folder: ${out}`,
+    );
+  });
+
+  test('summary title with emoji at the cut point keeps valid surrogate pairs', async () => {
+    store.upsert(conv('e', 'chatgpt', 'hi', { title: '😀'.repeat(400), createdAt: '2020-01-01T00:00:00Z' }));
+    store.upsert(conv('f', 'chatgpt', lines(11_000)));
+    const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
+    for (const f of m.files) expect(readPart(f)).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
   });
 });
 
 describe('packParts', () => {
+  test('rejects a part size too small for header and continuation prefix', () => {
+    expect(() => packParts([{ archiveId: 'A', text: 'x' }], 'MIG-AAAAAA', 50)).toThrow(/too small/);
+  });
+
   test('never cuts inside a surrogate pair and loses nothing when there is no newline', () => {
     const text = '😀'.repeat(300);
     const parts = packParts([{ archiveId: 'A', text }], 'MIG-AAAAAA', 400);
