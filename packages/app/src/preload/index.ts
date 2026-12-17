@@ -1,3 +1,6 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron';
 
-contextBridge.exposeInMainWorld('api', {})
+contextBridge.exposeInMainWorld('api', {
+  loadState: () => ipcRenderer.invoke('state:load'),
+  saveState: (state: unknown) => ipcRenderer.invoke('state:save', state),
+});

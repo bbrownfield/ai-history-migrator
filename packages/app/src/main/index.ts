@@ -1,5 +1,7 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
+import Store from 'electron-store'
+import { createStateHandlers } from './stateHandlers'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -22,6 +24,12 @@ function createWindow(): void {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
+
+const store = new Store()
+const stateHandlers = createStateHandlers(store as import('./stateHandlers').StateStore)
+
+ipcMain.handle('state:load', () => stateHandlers.load())
+ipcMain.handle('state:save', (_event, state) => { stateHandlers.save(state) })
 
 app.whenReady().then(() => {
   createWindow()
