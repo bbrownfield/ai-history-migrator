@@ -10,9 +10,12 @@ describe('App', () => {
     expect(() => render(<App />)).not.toThrow()
   })
 
-  it('shows placeholder text', () => {
+  it('renders the stage panel alongside the sidebar', () => {
     render(<App />)
-    expect(screen.getByText('Stage panel coming in Task 3.')).toBeTruthy()
+    // Sidebar is present (stage name visible)
+    expect(screen.getByText('Choose services')).toBeTruthy()
+    // StagePanel renders stage 1 content by default
+    expect(screen.getByText('Choose your services')).toBeTruthy()
   })
 
   it('header element has the drag class', () => {

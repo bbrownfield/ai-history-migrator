@@ -1,5 +1,6 @@
 import React from 'react'
 import Sidebar from './components/Sidebar'
+import StagePanel from './components/StagePanel'
 
 export default function App(): React.JSX.Element {
   return (
@@ -13,9 +14,11 @@ export default function App(): React.JSX.Element {
         </span>
       </div>
       <div className="flex-1 flex overflow-hidden">
-        <Sidebar />
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-gray-500 text-base">Stage panel coming in Task 3.</p>
+        <div style={{ width: '220px', flexShrink: 0 }}>
+          <Sidebar />
+        </div>
+        <div className="flex-1 flex overflow-auto">
+          <StagePanel />
         </div>
       </div>
     </div>
