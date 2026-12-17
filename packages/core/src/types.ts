@@ -66,6 +66,8 @@ export interface ExportFiles {
   root: string;
   list(): string[];
   readText(path: string): Promise<string>;
+  /** Release file handles. readText after close rejects. */
+  close(): Promise<void>;
 }
 
 export interface Reader {

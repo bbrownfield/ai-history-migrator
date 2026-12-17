@@ -20,18 +20,27 @@ export async function openExport(path: string): Promise<ExportFiles> {
   return openSingleFile(root);
 }
 
+function closedError(root: string): Error {
+  return new Error(`Export closed: ${root}`);
+}
+
 function notInExport(path: string): Error {
   return new Error(`File not in export: ${path}`);
 }
 
 async function openSingleFile(root: string): Promise<ExportFiles> {
   const name = basename(root);
+  let closed = false;
   return {
     root,
     list: () => [name],
     readText: async (p) => {
+      if (closed) throw closedError(root);
       if (p !== name) throw notInExport(p);
       return readFile(root, 'utf8');
+    },
+    close: async () => {
+      closed = true;
     },
   };
 }
@@ -42,10 +51,15 @@ async function openFolder(root: string): Promise<ExportFiles> {
     .filter((e) => e.isFile())
     .map((e) => relative(root, join(e.parentPath, e.name)).split(sep).join('/'));
   const known = new Set(names);
+  let closed = false;
   return {
     root,
     list: () => [...names],
+    close: async () => {
+      closed = true;
+    },
     readText: async (p) => {
+      if (closed) throw closedError(root);
       const full = resolve(root, p);
       const rel = relative(root, full);
       if (!known.has(p) || rel.startsWith('..') || isAbsolute(rel)) throw notInExport(p);
@@ -66,11 +80,18 @@ function openZip(root: string): Promise<ExportFiles> {
         zip.readEntry();
       });
       zip.on('end', () => {
+        let closed = false;
         resolveOpen({
           root,
           list: () => [...entries.keys()],
+          close: async () => {
+            if (closed) return;
+            closed = true;
+            zip.close();
+          },
           readText: (p) =>
             new Promise<string>((res, rej) => {
+              if (closed) return rej(closedError(root));
               const entry = entries.get(p);
               if (!entry) return rej(notInExport(p));
               zip.openReadStream(entry, (e, stream) => {

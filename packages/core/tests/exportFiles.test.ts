@@ -65,4 +65,14 @@ describe('openExport', () => {
     const files = await openExport(join(dir, 'folder'));
     await expect(files.readText('../single.json')).rejects.toThrow('../single.json');
   });
+
+  it('rejects readText after close for every export kind; close is idempotent', async () => {
+    for (const p of ['folder', 'sample.zip', 'single.json']) {
+      const full = join(dir, p);
+      const files = await openExport(full);
+      await files.close();
+      await files.close();
+      await expect(files.readText(files.list()[0] ?? 'x')).rejects.toThrow(`Export closed: ${full}`);
+    }
+  });
 });
