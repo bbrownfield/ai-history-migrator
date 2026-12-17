@@ -90,7 +90,13 @@ function packageCmd(opts: { archive: string; to: string; out: string; from?: str
     out('Files written:');
     for (const f of m.files) out(`  upload/${f}`);
     for (const f of [m.startersFile, m.memoryFile, 'manifest.json']) if (f) out(`  ${f}`);
-    out(`Full: ${m.full.length}, summarized: ${m.summarized.length}`);
+    out(
+      `Full: ${m.full.length}, summarized: ${m.summarized.length}, index lines: ${m.indexed.length}, omitted: ${m.omitted.length}`,
+    );
+    if (m.warnings.length > 0) {
+      out('Warnings:');
+      for (const w of m.warnings) out(`  ${w}`);
+    }
     out(`Master check code: ${m.masterCheckCode}`);
     out();
     out('Checklist:');

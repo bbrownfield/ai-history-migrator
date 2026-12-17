@@ -1,3 +1,5 @@
+import { safeEnd } from '../text.js';
+
 /** Characters of every part taken by its header; the planner budget reserves this per part. */
 export const PART_HEADER_RESERVE = 300;
 
@@ -11,12 +13,7 @@ const partHeader = (masterCheckCode: string): string =>
   `Migration check code: ${masterCheckCode}\n` +
   'Each conversation below is headed by its Archive ID.\n\n';
 
-/** Largest end <= n that does not split a surrogate pair (may be 0). */
-export function safeEnd(text: string, n: number): number {
-  if (n >= text.length) return text.length;
-  const code = text.charCodeAt(n - 1);
-  return code >= 0xd800 && code <= 0xdbff ? n - 1 : n;
-}
+export { safeEnd };
 
 /** Cut index <= max, after the last newline when there is one, never inside a surrogate pair. */
 function cutIndex(text: string, max: number): number {

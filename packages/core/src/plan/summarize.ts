@@ -1,3 +1,4 @@
+import { cutWithEllipsis, oneLine as collapse } from '../text.js';
 import type { Conversation } from '../types.js';
 
 export interface Summarizer {
@@ -6,8 +7,8 @@ export interface Summarizer {
 
 /** Characters reserved per summarised thread by the planner. */
 export const SUMMARY_CHARS = 600;
-
-const collapse = (s: string): string => s.replace(/\s+/g, ' ').trim();
+/** The planner shrinks summaries no further than this; below it, threads get index lines. */
+export const MIN_SUMMARY_CHARS = 200;
 
 /**
  * Offline summary: title, first user message, last assistant message
@@ -18,12 +19,11 @@ export const extractiveSummarizer: Summarizer = {
     const main = c.messages.filter((m) => m.branch === 'main');
     const first = main.find((m) => m.role === 'user' && collapse(m.text) !== '');
     const last = [...main].reverse().find((m) => m.role === 'assistant' && collapse(m.text) !== '');
-    const parts = [collapse(c.title)];
+    const parts: string[] = [];
+    const title = collapse(c.title);
+    if (title !== '') parts.push(title);
     if (first) parts.push(`Asked: ${collapse(first.text)}`);
     if (last) parts.push(`Answer: ${collapse(last.text)}`);
-    const text = parts.join('\n');
-    if (text.length <= maxChars) return text;
-    if (maxChars <= 0) return '';
-    return text.slice(0, maxChars - 1).trimEnd() + '…';
+    return cutWithEllipsis(parts.join('\n'), maxChars);
   },
 };

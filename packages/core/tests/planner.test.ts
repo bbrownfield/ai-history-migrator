@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Conversation, ConversationSummary, Message } from '../src/types.js';
-import { prioritise, planUpload, SUMMARY_CHARS } from '../src/plan/planner.js';
+import { indexEntry, MIN_SUMMARY_CHARS, prioritise, planUpload, SUMMARY_CHARS } from '../src/plan/planner.js';
 import { extractiveSummarizer } from '../src/plan/summarize.js';
 
 function item(id: string, updatedAt: string, charCount: number, pinned: boolean | null = false): ConversationSummary {
@@ -52,7 +52,7 @@ describe('planUpload', () => {
     expect(p.usedChars).toBe(13000);
   });
   it('handles an empty list', () => {
-    expect(planUpload([], 100)).toEqual({ full: [], summarized: [], usedChars: 0 });
+    expect(planUpload([], 100)).toEqual({ full: [], summarized: [], indexed: [], omitted: [], summaryChars: SUMMARY_CHARS, usedChars: 0 });
   });
   it('respects a tight budget and assigns each id once', () => {
     const budget = 1000 + 2 * SUMMARY_CHARS + 3000; // fits a and c whole; b and d become summaries
@@ -62,12 +62,63 @@ describe('planUpload', () => {
     expect(p.full[0]).toBe(prioritise(items)[0]!.archiveId);
     expect(p.summarized.length).toBeGreaterThan(0);
   });
-  it('still assigns everything when the budget cannot even hold the summaries (usedChars may exceed budget)', () => {
+  it('omits what does not fit even as index lines, never exceeding the budget', () => {
     const p = planUpload(items, 10);
-    expect(p.full).toEqual([]);
-    expect(p.summarized).toEqual(['a', 'b', 'c', 'd']);
-    expect(p.usedChars).toBe(4 * SUMMARY_CHARS);
-    expect(p.usedChars).toBeGreaterThan(10);
+    expect(p).toMatchObject({ full: [], summarized: [], indexed: [], omitted: ['a', 'b', 'c', 'd'], usedChars: 0 });
+  });
+
+  const cost = (i: ConversationSummary): number => indexEntry(i).length + 1;
+  const many = (n: number): ConversationSummary[] =>
+    Array.from({ length: n }, (_, k) => item(`t${String(k).padStart(4, '0')}`, `2025-0${(k % 9) + 1}-01T00:00:00Z`, 5_000));
+
+  it('I3: pinned threads go in full even when the budget is below N x SUMMARY_CHARS, and summaries shrink', () => {
+    const rest = many(20);
+    const pinned = item('pin', '2020-01-01T00:00:00Z', 3_000, true);
+    const budget = 3_000 + 20 * 300; // room for the pinned thread and 300-char summaries
+    const p = planUpload([...rest, pinned], budget);
+    expect(p.full).toEqual(['pin']);
+    expect(p.summaryChars).toBe(300);
+    expect(p.summaryChars).toBeLessThan(SUMMARY_CHARS);
+    expect(p.summarized).toEqual(prioritise(rest).map((i) => i.archiveId));
+    expect(p).toMatchObject({ indexed: [], omitted: [] });
+    expect(p.usedChars).toBeLessThanOrEqual(budget);
+  });
+
+  it('I3: falls back to index lines when summaries would be under the floor', () => {
+    const rest = many(50);
+    const pinned = item('pin', '2020-01-01T00:00:00Z', 3_000, true);
+    const budget = 3_000 + 50 * (MIN_SUMMARY_CHARS - 1);
+    const p = planUpload([pinned, ...rest], budget);
+    expect(p.full).toEqual(['pin']);
+    expect(p.summarized).toEqual([]);
+    expect(p.indexed).toEqual(prioritise(rest).map((i) => i.archiveId));
+    expect(p.omitted).toEqual([]);
+    expect(p.usedChars).toBe(3_000 + rest.reduce((n, i) => n + cost(i), 0));
+    expect(p.usedChars).toBeLessThanOrEqual(budget);
+  });
+
+  it('I3: when index lines do not all fit, keeps as many as fit in priority order and omits the rest', () => {
+    const rest = many(50);
+    const ordered = prioritise(rest);
+    const budget = ordered.slice(0, 10).reduce((n, i) => n + cost(i), 0);
+    const p = planUpload(rest, budget);
+    expect(p.indexed).toEqual(ordered.slice(0, 10).map((i) => i.archiveId));
+    expect(p.omitted).toEqual(ordered.slice(10).map((i) => i.archiveId));
+    expect(p.usedChars).toBe(budget);
+  });
+
+  it('I3: a pinned thread larger than the budget is not full; others still placed', () => {
+    const p = planUpload([item('huge', '2025-01-01T00:00:00Z', 50_000, true), item('x', '2025-01-01T00:00:00Z', 100)], 2_000);
+    expect(p.full).toEqual(['x']);
+    expect(p.summarized).toEqual(['huge']);
+  });
+
+  it('I3: pinned threads reserve index lines for every other thread', () => {
+    const rest = many(10);
+    const pinned = item('pin', '2020-01-01T00:00:00Z', 3_000, true);
+    const others = rest.reduce((n, i) => n + cost(i), 0);
+    expect(planUpload([pinned, ...rest], 3_000 + others).full).toEqual(['pin']);
+    expect(planUpload([pinned, ...rest], 3_000 + others - 1).full).toEqual([]);
   });
 });
 
@@ -91,6 +142,14 @@ describe('extractiveSummarizer', () => {
     expect(s.length).toBeLessThanOrEqual(100);
     expect(s.endsWith('…')).toBe(true);
     expect(s).toContain('My Title');
+  });
+  it('cuts on a surrogate-safe boundary', async () => {
+    const s = await extractiveSummarizer.summarize(conv([msg(0, 'user', 'q')], '😀'.repeat(20)), 12);
+    expect(s.length).toBeLessThanOrEqual(12);
+    expect(s).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
+  });
+  it('an empty title adds no leading newline', async () => {
+    expect(await extractiveSummarizer.summarize(conv([msg(0, 'user', 'only')], '  '), 600)).toBe('Asked: only');
   });
   it('omits missing parts', async () => {
     expect(await extractiveSummarizer.summarize(conv([msg(0, 'user', 'only')]), 600)).toBe('My Title\nAsked: only');

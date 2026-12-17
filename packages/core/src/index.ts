@@ -5,7 +5,7 @@ export { ArchiveStore } from './store/ArchiveStore.js';
 export type { UpsertResult, UpsertOutcome, ImportLogEntry } from './store/ArchiveStore.js';
 export { readers, detectReader, importExport } from './readers/index.js';
 export type { ImportReport } from './readers/index.js';
-export { planUpload, prioritise, extractiveSummarizer } from './plan/planner.js';
+export { planUpload, prioritise, extractiveSummarizer, indexEntry, SUMMARY_CHARS, MIN_SUMMARY_CHARS } from './plan/planner.js';
 export type { Summarizer, UploadPlan } from './plan/planner.js';
 export { buildStarter, SERVICE_NAMES } from './starters.js';
 export { writePackage, checklistFor, LIMITS } from './writers/writePackage.js';

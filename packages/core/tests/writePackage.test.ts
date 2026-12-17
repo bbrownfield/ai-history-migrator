@@ -59,6 +59,9 @@ describe('writePackage', () => {
     expect(m.createdAt).toBe(NOW.toISOString());
     expect(m.masterCheckCode).toBe(makeCheckCode('claude:2024-06-01T12:00:00.000Z:master'));
     expect(JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))).toEqual(m);
+    expect(m.warnings).toEqual([
+      "ChatGPT exports don't record pinned threads; mark them with `migrate pin` (or in the app) and package again.",
+    ]);
   });
 
   test('parts respect limits, start with the master code, and a huge thread spans three parts', async () => {
@@ -195,8 +198,67 @@ describe('writePackage budget and edge cases', () => {
     store.upsert(conv('other', 'gemini', 'not selected'));
     const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
     const selected = store.list({ sources: ['chatgpt', 'claude'] }).map((c) => c.archiveId).sort();
-    expect([...m.full, ...m.summarized].sort()).toEqual(selected);
+    expect([...m.full, ...m.summarized, ...m.indexed, ...m.omitted].sort()).toEqual(selected);
     expect(m.full.filter((id) => m.summarized.includes(id))).toEqual([]);
+  });
+
+  test('I3: 7,000 small conversations to Gemini fit within limits with warnings, never throwing', async () => {
+    const pinned = conv('pinned-big', 'chatgpt', lines(500), { pinned: true, createdAt: '2019-01-01T00:00:00Z' });
+    store.upsert(pinned);
+    for (let i = 0; i < 7_000; i++) {
+      const day = String((i % 28) + 1).padStart(2, '0');
+      store.upsert(
+        conv(`t${i}`, 'chatgpt', `q${i}`, { pinned: false, title: `Thread ${i} ${'about things '.repeat(12)}`, createdAt: `2024-0${(i % 9) + 1}-${day}T10:00:00Z` }),
+      );
+    }
+    store.upsert(conv('cl', 'claude', 'hello', { pinned: null }));
+    const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
+    const { maxFiles, maxFileChars, maxTotalChars } = LIMITS.gemini;
+    expect(m.files.length).toBeLessThanOrEqual(maxFiles);
+    const parts = m.files.map(readPart);
+    for (const p of parts) expect(p.length).toBeLessThanOrEqual(maxFileChars);
+    expect(parts.reduce((n, p) => n + p.length, 0)).toBeLessThanOrEqual(maxTotalChars);
+
+    expect(m.full).toEqual([pinned.archiveId]);
+    expect(m.summarized).toEqual([]);
+    expect(m.indexed.length).toBeGreaterThan(1_000);
+    expect(m.omitted.length).toBeGreaterThan(0);
+    expect(m.full.length + m.indexed.length + m.omitted.length).toBe(7_002);
+    const all = parts.join('');
+    expect(all).toContain('## Index of other conversations');
+    expect(all).toContain(`- Archive ID: ${m.indexed[0]} | Title: `);
+    for (const id of m.omitted.slice(0, 50)) expect(all).not.toContain(id);
+
+    expect(m.warnings).toContain(
+      `${m.indexed.length} threads are listed only by an index line (archive ID, title, dates) to fit Gemini's limits.`,
+    );
+    expect(m.warnings.some((w) => w.startsWith(`${m.omitted.length} threads did not fit Gemini's limits`))).toBe(true);
+    expect(m.warnings).toContain(
+      "Claude exports don't record pinned threads; mark them with `migrate pin` (or in the app) and package again.",
+    );
+    expect(m.warnings.some((w) => w.startsWith('ChatGPT exports'))).toBe(false);
+  }, 60_000);
+
+  test('I3: shrunk summaries and a pinned thread that cannot go in full are reported', async () => {
+    store.upsert(conv('huge', 'chatgpt', lines(14_000), { pinned: true, title: 'Huge\npinned', createdAt: '2020-01-01T00:00:00Z' }));
+    for (let i = 0; i < 2_000; i++) store.upsert(conv(`s${i}`, 'chatgpt', `UNIQUE${i} words`, { pinned: false }));
+    const m = await writePackage(store, { destination: 'gemini', outDir: out, now: NOW });
+    const huge = store.list().find((i) => i.title.startsWith('Huge'))!.archiveId;
+    expect(m.full).toEqual([]);
+    expect(m.summarized).toHaveLength(2_001);
+    expect(m.summarized[0]).toBe(huge);
+    expect(m.warnings).toContain(
+      `Pinned thread ${huge} (Huge pinned) is too large to include in full; it is in the upload as a summary, and its starter still has a summary.`,
+    );
+    const shrunk = m.warnings.find((w) => w.startsWith('Summaries were shortened'));
+    expect(shrunk).toMatch(/^Summaries were shortened to \d{3} characters each to fit Gemini's limits\.$/);
+    const size = Number(/to (\d+) characters/.exec(shrunk!)![1]);
+    expect(size).toBeGreaterThanOrEqual(200);
+    expect(size).toBeLessThan(600);
+    const all = m.files.map(readPart).join('');
+    const entries = all.slice(all.indexOf('## Summaries of older conversations')).split('Archive ID: ').slice(1);
+    for (const e of entries) expect(e.length + 'Archive ID: '.length).toBeLessThanOrEqual(size);
+    expect(m.starters.map((s) => s.archiveId)).toEqual([huge]);
   });
 
   test('outDir that is a file is rejected clearly', async () => {

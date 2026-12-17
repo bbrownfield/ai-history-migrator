@@ -1,16 +1,17 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeCheckCode } from '../ids.js';
-import { SUMMARY_CHARS, extractiveSummarizer, planUpload } from '../plan/planner.js';
+import { SUMMARY_CHARS, extractiveSummarizer, indexEntry, planUpload } from '../plan/planner.js';
 import type { Summarizer } from '../plan/planner.js';
 import { renderConversation } from '../render/markdown.js';
 import { SERVICE_NAMES, buildStarter } from '../starters.js';
 import type { ArchiveStore } from '../store/ArchiveStore.js';
-import type { Conversation, ServiceId } from '../types.js';
+import { cutWithEllipsis, oneLine, safeEnd } from '../text.js';
+import type { Conversation, ConversationSummary, ServiceId } from '../types.js';
 import { checklistFor } from './checklists.js';
 import type { ChecklistStep } from './checklists.js';
 import { LIMITS } from './limits.js';
-import { PART_HEADER_RESERVE, packParts, safeEnd } from './packParts.js';
+import { PART_HEADER_RESERVE, packParts } from './packParts.js';
 import type { PackBlock } from './packParts.js';
 
 export type { ChecklistStep, VerifyKind } from './checklists.js';
@@ -29,6 +30,12 @@ export interface PackageManifest {
   startersFile: string | null;
   full: string[];
   summarized: string[];
+  /** Threads listed only by an index line (archive ID, title, dates). */
+  indexed: string[];
+  /** Threads not in the upload files at all (still in the archive). */
+  omitted: string[];
+  /** Things the user should know before uploading: pinned threads not in full, shrunk summaries, omissions, limits. */
+  warnings: string[];
   starters: { archiveId: string; checkCode: string }[];
   checklist: ChecklistStep[];
 }
@@ -45,21 +52,64 @@ export interface PackageOptions {
 const SERVICES: ServiceId[] = ['chatgpt', 'claude', 'gemini'];
 const STARTER_SUMMARY_CHARS = 1500;
 const day = (iso: string): string => new Date(iso).toISOString().slice(0, 10);
-const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
+const SUMMARY_TITLE_MAX = 120;
+const SUMMARIES_HEADING = '## Summaries of older conversations\n\n';
+const INDEX_HEADING = '## Index of other conversations\n\n';
 
-/** One summaries-section entry, at most SUMMARY_CHARS characters including its newline. */
-async function summaryEntry(c: Conversation, summarizer: Summarizer): Promise<string> {
-  const summary = await summarizer.summarize(c, SUMMARY_CHARS - 200);
-  const dates = `Dates: ${day(c.createdAt)} to ${day(c.updatedAt)}`;
-  const fixed = (title: string): string => `Archive ID: ${c.archiveId}\nTitle: ${title}\n${dates}\n${summary}\n`;
-  let title = oneLine(c.title);
-  const over = fixed(title).length - SUMMARY_CHARS;
-  if (over > 0) {
-    const keep = Math.max(0, title.length - over - 1);
-    title = title.slice(0, safeEnd(title, keep)).trimEnd() + '…';
+/** One summaries-section entry, at most maxChars characters including its final newline. */
+async function summaryEntry(c: Conversation, maxChars: number, summarizer: Summarizer): Promise<string> {
+  const idLine = `Archive ID: ${c.archiveId}\n`;
+  const dates = `Dates: ${day(c.createdAt)} to ${day(c.updatedAt)}\n`;
+  const fixed = idLine.length + dates.length + 'Title: \n'.length;
+  const titleMax = Math.max(0, Math.min(SUMMARY_TITLE_MAX, Math.floor((maxChars - fixed) / 2)));
+  const head = `${idLine}Title: ${cutWithEllipsis(oneLine(c.title), titleMax)}\n${dates}`;
+  const room = maxChars - head.length - 1;
+  const summary = room > 0 ? await summarizer.summarize(c, room) : '';
+  const entry = summary === '' ? head : `${head}${summary}\n`;
+  return entry.length <= maxChars ? entry : entry.slice(0, safeEnd(entry, maxChars - 1)) + '\n';
+}
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+function planWarnings(
+  dest: ServiceId,
+  items: ConversationSummary[],
+  sources: ServiceId[],
+  plan: ReturnType<typeof planUpload>,
+): string[] {
+  const name = SERVICE_NAMES[dest];
+  const warnings: string[] = [];
+  const how = (id: string): string =>
+    plan.summarized.includes(id) ? 'as a summary' : plan.indexed.includes(id) ? 'as an index line' : 'not at all';
+  for (const p of items.filter((i) => i.pinned === true && !plan.full.includes(i.archiveId))) {
+    warnings.push(
+      `Pinned thread ${p.archiveId} (${cutWithEllipsis(oneLine(p.title), 80)}) is too large to include in full; it is in the upload ${how(p.archiveId)}, and its starter still has a summary.`,
+    );
   }
-  const entry = fixed(title);
-  return entry.length <= SUMMARY_CHARS ? entry : entry.slice(0, safeEnd(entry, SUMMARY_CHARS - 1)) + '\n';
+  if (plan.summarized.length > 0 && plan.summaryChars < SUMMARY_CHARS) {
+    warnings.push(
+      `Summaries were shortened to ${plan.summaryChars} characters each to fit ${name}'s limits.`,
+    );
+  }
+  if (plan.indexed.length > 0) {
+    warnings.push(
+      `${plural(plan.indexed.length, 'thread')} ${plan.indexed.length === 1 ? 'is' : 'are'} listed only by an index line (archive ID, title, dates) to fit ${name}'s limits.`,
+    );
+  }
+  if (plan.omitted.length > 0) {
+    warnings.push(
+      `${plural(plan.omitted.length, 'thread')} did not fit ${name}'s limits even as index lines and ${plan.omitted.length === 1 ? 'is' : 'are'} not in the upload (still in your archive; see "omitted" in manifest.json).`,
+    );
+  }
+  for (const s of sources) {
+    const mine = items.filter((i) => i.source === s);
+    if (mine.length > 0 && mine.every((i) => i.pinned === null)) {
+      warnings.push(
+        `${SERVICE_NAMES[s]} exports don't record pinned threads; mark them with \`migrate pin\` (or in the app) and package again.`,
+      );
+    }
+  }
+  return warnings;
 }
 
 function memoryText(store: ArchiveStore, sources: ServiceId[]): string | null {
@@ -105,6 +155,7 @@ export async function writePackage(store: ArchiveStore, opts: PackageOptions): P
   // message headings included) plus the one-character separator between blocks.
   // The per-part reserve below also covers the summaries heading and continuation headers.
   const sized = items.map((i) => ({ ...i, charCount: renderConversation(load(i.archiveId)).length + 1 }));
+  const byId = new Map(items.map((i) => [i.archiveId, i]));
   const baseBudget =
     Math.min(limits.maxTotalChars, limits.maxFiles * limits.maxFileChars) -
     limits.maxFiles * PART_HEADER_RESERVE;
@@ -115,17 +166,30 @@ export async function writePackage(store: ArchiveStore, opts: PackageOptions): P
     plan = planUpload(sized, Math.floor(baseBudget * 0.9 ** attempt));
     const blocks: PackBlock[] = plan.full.map((id) => ({ archiveId: id, text: renderConversation(load(id)) }));
     for (const [i, id] of plan.summarized.entries()) {
-      const entry = await summaryEntry(load(id), summarizer);
-      blocks.push({
-        archiveId: id,
-        text: (i === 0 ? '## Summaries of older conversations\n\n' : '') + entry,
-      });
+      // The planner counts the one-character separator inside summaryChars.
+      const entry = await summaryEntry(load(id), plan.summaryChars - 1, summarizer);
+      blocks.push({ archiveId: id, text: (i === 0 ? SUMMARIES_HEADING : '') + entry });
+    }
+    for (const [i, id] of plan.indexed.entries()) {
+      const s = byId.get(id)!;
+      blocks.push({ archiveId: id, text: (i === 0 ? INDEX_HEADING : '') + indexEntry(s) });
     }
     parts = packParts(blocks, masterCheckCode, limits.maxFileChars);
-    if (parts.length <= limits.maxFiles) break;
-    if (attempt === 4) {
-      throw new Error(`Package needs ${parts.length} files but ${destination} allows ${limits.maxFiles}`);
-    }
+    // Retrying with a smaller budget is the last resort for packing fragmentation only.
+    if (parts.length <= limits.maxFiles || attempt === 4) break;
+  }
+
+  const warnings = planWarnings(destination, items, sources, plan);
+  const totalChars = parts.reduce((n, p) => n + p.length, 0);
+  if (parts.length > limits.maxFiles) {
+    warnings.push(
+      `The upload has ${parts.length} files but ${SERVICE_NAMES[destination]} allows ${limits.maxFiles}; upload the rest separately or package fewer sources.`,
+    );
+  }
+  if (totalChars > limits.maxTotalChars) {
+    warnings.push(
+      `The upload has ${totalChars} characters, over ${SERVICE_NAMES[destination]}'s limit of ${limits.maxTotalChars}.`,
+    );
   }
 
   const pinned = items
@@ -159,6 +223,9 @@ export async function writePackage(store: ArchiveStore, opts: PackageOptions): P
     startersFile: starterTexts.length > 0 ? 'pinned-starters.md' : null,
     full: plan.full,
     summarized: plan.summarized,
+    indexed: plan.indexed,
+    omitted: plan.omitted,
+    warnings,
     starters,
     checklist: [],
   };

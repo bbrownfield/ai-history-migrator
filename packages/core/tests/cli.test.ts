@@ -72,10 +72,19 @@ test('package --to gemini writes files and prints codes and checklist', () => {
   expect(r.code).toBe(0);
   expect(existsSync(join(outDir, 'manifest.json'))).toBe(true);
   expect(r.out).toMatch(/upload\/archive-part-01\.md/);
-  expect(r.out).toMatch(/^Full: \d+, summarized: \d+$/m);
+  expect(r.out).toMatch(/^Full: \d+, summarized: \d+, index lines: \d+, omitted: \d+$/m);
   expect(r.out).toMatch(/^Master check code: \S+$/m);
   expect(r.out).toMatch(/^1\. .+ \[verify: manual\]$/m);
   expect(r.out).toMatch(/\[verify: code\]$/m);
+});
+
+test('package prints manifest warnings', () => {
+  importAll();
+  const r = migrate('package', '--archive', archive, '--to', 'claude', '--from', 'chatgpt', '--out', join(tmp, 'pkg2'));
+  expect(r.code).toBe(0);
+  expect(r.out).toContain(
+    "Warnings:\n  ChatGPT exports don't record pinned threads; mark them with `migrate pin` (or in the app) and package again.\n",
+  );
 });
 
 test('error cases exit 1 with a single stderr line', () => {
