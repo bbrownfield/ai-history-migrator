@@ -1,0 +1,12 @@
+[
+  {"header": "Gemini Apps", "title": "Used Gemini Apps", "time": "2024-03-12T12:00:00.000Z"},
+  {"header": "Gemini Apps", "title": "Prompted Summarise &quot;this&quot; &amp; that, it&#39;s long", "time": "2024-03-12T11:40:00.000Z", "attachedFiles": ["notes.txt"], "safeHtmlItem": [{"html": "<p>Done &amp; dusted.</p><p>Second paragraph.</p>"}, {"html": "<ul><li>one</li><li>two</li></ul>"}]},
+  {"header": "Gemini Apps", "title": "Prompted Second question", "time": "2024-03-12T11:20:00.000Z", "safeHtmlItem": [{"html": "<p>Answer two</p>"}]},
+  {"header": "Gemini Apps", "title": "Prompted Tell me a joke", "time": "2024-03-12T10:30:00.000Z", "safeHtmlItem": [{"html": "<p>Why did the chicken&#39;s road cross?</p>"}]},
+  {"header": "Gemini Apps", "title": "Prompted Hello Gemini", "time": "2024-03-12T10:00:00.000Z", "safeHtmlItem": [{"html": "<p>Hello! How can I help?</p>"}]},
+  {"header": "Gemini Apps", "title": "Prompted Pending question with no reply", "time": "2024-03-11T09:00:00.000Z"},
+  {"header": "Gemini Apps", "title": "Prompted No time here"},
+  {"header": "Gemini Apps", "time": "2024-03-10T09:00:00.000Z"},
+  {"header": "Gemini Apps", "title": "Gave feedback on a response", "time": "2024-03-10T08:00:00.000Z"},
+  "not an object"
+]
