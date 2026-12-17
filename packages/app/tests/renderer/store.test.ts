@@ -108,3 +108,54 @@ describe('setActiveStage', () => {
     }
   });
 });
+
+describe('setChecklist', () => {
+  it('sets the checklist', () => {
+    const items = [
+      { id: 'step-1', text: 'Do step 1', autoVerified: false },
+      { id: 'step-2', text: 'Auto step', autoVerified: true },
+    ];
+    getState().setChecklist(items);
+    expect(getState().checklist).toEqual(items);
+  });
+
+  it('replaces any previous checklist', () => {
+    getState().setChecklist([{ id: 'old', text: 'Old step', autoVerified: false }]);
+    const newItems = [{ id: 'new', text: 'New step', autoVerified: false }];
+    getState().setChecklist(newItems);
+    expect(getState().checklist).toEqual(newItems);
+  });
+
+  it('can be set to an empty array', () => {
+    getState().setChecklist([{ id: 'x', text: 'x', autoVerified: false }]);
+    getState().setChecklist([]);
+    expect(getState().checklist).toEqual([]);
+  });
+});
+
+describe('setOutputPath', () => {
+  it('sets the output path', () => {
+    getState().setOutputPath('/archive/packages/claude');
+    expect(getState().outputPath).toBe('/archive/packages/claude');
+  });
+
+  it('can be set to null', () => {
+    getState().setOutputPath('/archive/packages/claude');
+    getState().setOutputPath(null);
+    expect(getState().outputPath).toBeNull();
+  });
+});
+
+describe('resetDashboard clears checklist and outputPath', () => {
+  it('resets checklist to empty array', () => {
+    getState().setChecklist([{ id: 'step-1', text: 'Do step 1', autoVerified: false }]);
+    getState().resetDashboard();
+    expect(getState().checklist).toEqual([]);
+  });
+
+  it('resets outputPath to null', () => {
+    getState().setOutputPath('/archive/packages/claude');
+    getState().resetDashboard();
+    expect(getState().outputPath).toBeNull();
+  });
+});

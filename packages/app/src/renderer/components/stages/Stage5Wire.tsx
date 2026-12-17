@@ -17,6 +17,8 @@ export default function Stage5Wire(): React.JSX.Element {
   const stageStatus = useStore((s) => s.stageStatuses[5])
   const setStageStatus = useStore((s) => s.setStageStatus)
   const setActiveStage = useStore((s) => s.setActiveStage)
+  const setStoreChecklist = useStore((s) => s.setChecklist)
+  const setStoreOutputPath = useStore((s) => s.setOutputPath)
 
   const isReadOnly = stageStatus === 'done'
 
@@ -35,6 +37,8 @@ export default function Stage5Wire(): React.JSX.Element {
       setOutputPath(result.outputPath)
       setChecklist(result.checklist)
       setChecked(new Map(result.checklist.map((item) => [item.id, false])))
+      setStoreChecklist(result.checklist)
+      setStoreOutputPath(result.outputPath)
       setBuildStatus('done')
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err))

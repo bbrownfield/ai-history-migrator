@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { RunState, StageStatus } from './types';
+import type { RunState, StageStatus, ChecklistItem } from './types';
 
 const initialState: RunState = {
   stageStatuses: {
@@ -14,6 +14,8 @@ const initialState: RunState = {
   chosenSources: [],
   chosenDest: null,
   archivePath: null,
+  checklist: [],
+  outputPath: null,
 };
 
 interface StoreActions {
@@ -22,6 +24,8 @@ interface StoreActions {
   setChosenSources: (ids: string[]) => void;
   setChosenDest: (id: string | null) => void;
   setArchivePath: (path: string | null) => void;
+  setChecklist: (items: ChecklistItem[]) => void;
+  setOutputPath: (path: string | null) => void;
   resetDashboard: () => void;
 }
 
@@ -40,6 +44,10 @@ export const useStore = create<RunState & StoreActions>((set) => ({
   setChosenDest: (id) => set({ chosenDest: id }),
 
   setArchivePath: (path) => set({ archivePath: path }),
+
+  setChecklist: (items) => set({ checklist: items }),
+
+  setOutputPath: (path) => set({ outputPath: path }),
 
   resetDashboard: () => set({ ...initialState }),
 }));
