@@ -1,0 +1,83 @@
+[
+ {
+  "id": "conv-img",
+  "title": "With image",
+  "create_time": 1710300000,
+  "update_time": 1710300100,
+  "current_node": "i2",
+  "is_starred": false,
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "i1"
+    ],
+    "message": null
+   },
+   "i1": {
+    "id": "i1",
+    "parent": "root",
+    "children": [
+     "i2"
+    ],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710300001,
+     "content": {
+      "content_type": "multimodal_text",
+      "parts": [
+       "Look at this",
+       {
+        "content_type": "image_asset_pointer",
+        "asset_pointer": "file-123"
+       },
+       {
+        "content_type": "audio_transcription",
+        "text": "x"
+       }
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "i2": {
+    "id": "i2",
+    "parent": "i1",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710300002,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "```py\nprint(1)\n```"
+      ]
+     },
+     "metadata": {
+      "model_slug": "gpt-4o"
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "conv-empty",
+  "title": "Empty",
+  "create_time": 1710500000,
+  "update_time": 1710500000,
+  "current_node": "root",
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [],
+    "message": null
+   }
+  }
+ }
+]

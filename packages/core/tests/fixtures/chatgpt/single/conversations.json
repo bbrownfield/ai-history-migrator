@@ -1,0 +1,55 @@
+[
+ {
+  "conversation_id": "conv-single",
+  "create_time": 1710600000,
+  "update_time": 1710600050,
+  "current_node": "s2",
+  "title": null,
+  "mapping": {
+   "root": {
+    "id": "root",
+    "parent": null,
+    "children": [
+     "s1"
+    ],
+    "message": null
+   },
+   "s1": {
+    "id": "s1",
+    "parent": "root",
+    "children": [
+     "s2"
+    ],
+    "message": {
+     "author": {
+      "role": "user"
+     },
+     "create_time": 1710600001,
+     "content": {
+      "content_type": "text",
+      "parts": [
+       "Hi"
+      ]
+     },
+     "metadata": {}
+    }
+   },
+   "s2": {
+    "id": "s2",
+    "parent": "s1",
+    "children": [],
+    "message": {
+     "author": {
+      "role": "assistant"
+     },
+     "create_time": 1710600002,
+     "content": {
+      "content_type": "code",
+      "text": "print('hi')"
+     },
+     "metadata": {}
+    }
+   }
+  }
+ }
+]
