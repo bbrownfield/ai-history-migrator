@@ -1,7 +1,8 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'path'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
+import { handleOpenExternal } from './shellHandlers'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -30,6 +31,7 @@ const stateHandlers = createStateHandlers(store as import('./stateHandlers').Sta
 
 ipcMain.handle('state:load', () => stateHandlers.load())
 ipcMain.handle('state:save', (_event, state) => { stateHandlers.save(state) })
+ipcMain.handle('open-external', (_event, url: string) => { handleOpenExternal(shell, url) })
 
 app.whenReady().then(() => {
   createWindow()
