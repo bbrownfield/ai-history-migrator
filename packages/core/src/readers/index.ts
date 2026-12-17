@@ -19,6 +19,8 @@ export interface ImportReport {
   added: number;
   updated: number;
   unchanged: number;
+  /** Conversations kept as stored because the export's copy is older. */
+  stale: number;
   /** Reader warnings plus conversations that failed to store. */
   skipped: number;
   warnings: ReadWarning[];
@@ -68,13 +70,17 @@ export async function importExport(
     let added = 0;
     let updated = 0;
     let unchanged = 0;
+    let stale = 0;
     let failed = 0;
     for (const c of result.conversations) {
       try {
-        const r = store.upsert(c);
-        if (r === 'added') added++;
-        else if (r === 'updated') updated++;
-        else unchanged++;
+        const { result } = store.upsert(c);
+        if (result === 'added') added++;
+        else if (result === 'updated') updated++;
+        else if (result === 'stale') {
+          stale++;
+          warnings.push({ originalId: c.originalId, message: 'Kept newer stored copy; this export is older' });
+        } else unchanged++;
       } catch (e) {
         failed++;
         warnings.push({
@@ -92,9 +98,10 @@ export async function importExport(
       added,
       updated,
       unchanged,
+      stale,
       skipped,
     });
-    return { source: reader.service, added, updated, unchanged, skipped, warnings };
+    return { source: reader.service, added, updated, unchanged, stale, skipped, warnings };
   } finally {
     await files.close();
   }

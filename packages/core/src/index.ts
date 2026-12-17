@@ -2,7 +2,7 @@ export * from './types.js';
 export { archiveId, contentHash, makeCheckCode } from './ids.js';
 export { openExport } from './exportFiles.js';
 export { ArchiveStore } from './store/ArchiveStore.js';
-export type { UpsertResult, ImportLogEntry } from './store/ArchiveStore.js';
+export type { UpsertResult, UpsertOutcome, ImportLogEntry } from './store/ArchiveStore.js';
 export { readers, detectReader, importExport } from './readers/index.js';
 export type { ImportReport } from './readers/index.js';
 export { planUpload, prioritise, extractiveSummarizer } from './plan/planner.js';

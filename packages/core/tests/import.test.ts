@@ -104,3 +104,29 @@ test('a conversation that fails to store is skipped and the rest import', async 
   expect(r.warnings[0]!.originalId).toBe('broken');
   expect(r.warnings[0]!.message).toMatch(/UNIQUE|constraint/i);
 });
+
+test('I1: importing an older copy counts it as stale with a note and keeps the newer stored copy', async () => {
+  const m: Message = { order: 0, role: 'user', text: 't', time: null, model: null, branch: 'main', attachments: [] };
+  const c = (updatedAt: string, text: string): Conversation => ({
+    archiveId: archiveId('claude', 'x1', '2024-03-12T00:00:00Z'),
+    source: 'claude',
+    originalId: 'x1',
+    title: 'x1',
+    createdAt: '2024-03-12T00:00:00Z',
+    updatedAt,
+    pinned: null,
+    project: null,
+    messages: [{ ...m, text }],
+  });
+  const fake = (conv: Conversation): Reader => ({
+    service: 'claude',
+    detect: () => true,
+    read: async () => ({ conversations: [conv], profile: [], warnings: [] }),
+  });
+  await importExport(fx('claude'), store, [fake(c('2024-03-15T00:00:00Z', 'newer'))]);
+  const r = await importExport(fx('claude'), store, [fake(c('2024-03-13T00:00:00Z', 'older'))]);
+  expect(r).toMatchObject({ added: 0, updated: 0, unchanged: 0, stale: 1, skipped: 0 });
+  expect(r.warnings).toEqual([expect.objectContaining({ originalId: 'x1', message: 'Kept newer stored copy; this export is older' })]);
+  expect(store.get(c('', '').archiveId)?.messages[0]!.text).toBe('newer');
+  expect(store.listImports().at(-1)?.stale).toBe(1);
+});

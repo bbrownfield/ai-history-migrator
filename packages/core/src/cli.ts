@@ -43,7 +43,7 @@ async function importCmd(paths: string[], opts: { archive: string }): Promise<nu
     for (const p of paths) {
       try {
         const r = await importExport(p, store);
-        out(`${r.source}: added ${r.added}, updated ${r.updated}, unchanged ${r.unchanged}, skipped ${r.skipped}`);
+        out(`${r.source}: added ${r.added}, updated ${r.updated}, unchanged ${r.unchanged}, stale ${r.stale}, skipped ${r.skipped}`);
         for (const w of r.warnings) out(`  warning: ${w.originalId ? `${w.originalId}: ` : ''}${w.message}`);
       } catch (e) {
         failed = true;

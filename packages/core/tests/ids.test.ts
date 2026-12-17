@@ -24,6 +24,12 @@ describe('ids', () => {
     expect(archiveId('claude', 'abc', '2024-03-12T23:30:00Z').startsWith('CLDE-2024-0312-')).toBe(true);
     expect(archiveId('gemini', 'x', '2025-01-02T00:00:00Z').startsWith('GEMI-2025-0102-')).toBe(true);
   });
+  test('archiveId can extend the hash suffix, keeping the short one as its prefix', () => {
+    const short = archiveId('chatgpt', 'abc', '2024-03-12T10:00:00Z');
+    const long = archiveId('chatgpt', 'abc', '2024-03-12T10:00:00Z', 8);
+    expect(long).toMatch(/^CGPT-2024-0312-[0-9a-f]{8}$/);
+    expect(long.startsWith(short)).toBe(true);
+  });
   test('archiveId is stable and source-specific', () => {
     expect(archiveId('chatgpt', 'abc', '2024-03-12T10:00:00Z')).toBe(archiveId('chatgpt', 'abc', '2024-03-12T10:00:00Z'));
     expect(archiveId('chatgpt', 'abc', '2024-03-12T10:00:00Z').slice(-6)).not.toBe(archiveId('claude', 'abc', '2024-03-12T10:00:00Z').slice(-6));

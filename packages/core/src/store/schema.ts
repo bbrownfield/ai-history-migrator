@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS imports (
   added INTEGER NOT NULL,
   updated INTEGER NOT NULL,
   unchanged INTEGER NOT NULL,
+  stale INTEGER NOT NULL DEFAULT 0,
   skipped INTEGER NOT NULL
 );
 `;

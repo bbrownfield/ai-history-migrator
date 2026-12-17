@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { contentHash } from '../ids.js';
+import { archiveId as makeArchiveId, contentHash } from '../ids.js';
 import { renderConversation } from '../render/markdown.js';
 import type {
   Attachment,
@@ -14,7 +14,13 @@ import type {
 } from '../types.js';
 import { SCHEMA_SQL } from './schema.js';
 
-export type UpsertResult = 'added' | 'updated' | 'unchanged';
+export type UpsertResult = 'added' | 'updated' | 'unchanged' | 'stale';
+
+export interface UpsertOutcome {
+  result: UpsertResult;
+  /** The stored archive ID (may differ from the incoming `archiveId` after a collision). */
+  archiveId: string;
+}
 
 export interface ImportLogEntry {
   source: ServiceId;
@@ -23,6 +29,8 @@ export interface ImportLogEntry {
   added: number;
   updated: number;
   unchanged: number;
+  /** Conversations whose stored copy was newer than the export's. */
+  stale: number;
   skipped: number;
 }
 
@@ -69,22 +77,36 @@ export class ArchiveStore {
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     db.exec(SCHEMA_SQL);
+    const importCols = db.prepare('PRAGMA table_info(imports)').all() as { name: string }[];
+    if (!importCols.some((col) => col.name === 'stale')) {
+      db.exec('ALTER TABLE imports ADD COLUMN stale INTEGER NOT NULL DEFAULT 0');
+    }
     return new ArchiveStore(dir, db);
   }
 
   /**
-   * Unchanged = same content hash, updated_at and pinned value; anything else
-   * rewrites the row, its messages and the Markdown file. The export's pinned
-   * value applies only when it is not null and the user has not set a pin.
+   * Stores a conversation, looked up by (source, originalId).
+   * - added: new conversation. Its archive ID is `c.archiveId` unless another conversation
+   *   already has that ID; then the hash suffix is lengthened (8, 10, … hex) until it is free.
+   * - stale: the stored copy is newer (later updated_at); it is kept untouched.
+   * - unchanged: same content hash, updated_at, pinned value and project.
+   * - updated: anything else rewrites the row, its messages and the Markdown file.
+   * The returned archiveId is the stored one, which callers must use from then on.
+   * The export's pinned value applies only when it is not null and the user has not set a pin.
+   * A missing Markdown file is rewritten whatever the result.
    */
-  upsert(c: Conversation): UpsertResult {
+  upsert(c: Conversation): UpsertOutcome {
     const hash = contentHash(c);
     const charCount = c.messages.reduce((n, m) => n + m.text.length, 0);
 
-    const result = this.db.transaction((): { result: UpsertResult; pinned: boolean | null } => {
+    const outcome = this.db.transaction((): UpsertOutcome => {
       const existing = this.db
         .prepare('SELECT * FROM conversations WHERE source = ? AND original_id = ?')
         .get(c.source, c.originalId) as ConversationRow | undefined;
+
+      if (existing && Date.parse(c.updatedAt) < Date.parse(existing.updated_at)) {
+        return { result: 'stale', archiveId: existing.archive_id };
+      }
 
       let pinned = c.pinned;
       let pinnedByUser = 0;
@@ -100,37 +122,45 @@ export class ArchiveStore {
         existing.pinned === fromBool(pinned) &&
         existing.project === c.project
       ) {
-        return { result: 'unchanged', pinned };
+        return { result: 'unchanged', archiveId: existing.archive_id };
       }
 
-      // The archive ID is derived from (source, originalId) and creation date,
-      // so keep the stored one if a re-import reports a different createdAt.
-      const archiveId = existing ? existing.archive_id : c.archiveId;
-      this.db
-        .prepare(
-          `INSERT INTO conversations (archive_id, source, original_id, title, created_at, updated_at,
-             pinned, pinned_by_user, project, content_hash, char_count, message_count)
-           VALUES (@archiveId, @source, @originalId, @title, @createdAt, @updatedAt,
-             @pinned, @pinnedByUser, @project, @hash, @charCount, @messageCount)
-           ON CONFLICT(archive_id) DO UPDATE SET
-             title = excluded.title, created_at = excluded.created_at, updated_at = excluded.updated_at,
-             pinned = excluded.pinned, project = excluded.project, content_hash = excluded.content_hash,
-             char_count = excluded.char_count, message_count = excluded.message_count`,
-        )
-        .run({
-          archiveId,
-          source: c.source,
-          originalId: c.originalId,
-          title: c.title,
-          createdAt: c.createdAt,
-          updatedAt: c.updatedAt,
-          pinned: fromBool(pinned),
-          pinnedByUser,
-          project: c.project,
-          hash,
-          charCount,
-          messageCount: c.messages.length,
-        });
+      const params = {
+        source: c.source,
+        originalId: c.originalId,
+        title: c.title,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        pinned: fromBool(pinned),
+        pinnedByUser,
+        project: c.project,
+        hash,
+        charCount,
+        messageCount: c.messages.length,
+      };
+      let archiveId: string;
+      if (existing) {
+        // Keep the stored ID even if a re-import reports a different createdAt.
+        archiveId = existing.archive_id;
+        this.db
+          .prepare(
+            `UPDATE conversations SET title = @title, created_at = @createdAt, updated_at = @updatedAt,
+               pinned = @pinned, project = @project, content_hash = @hash,
+               char_count = @charCount, message_count = @messageCount
+             WHERE archive_id = @archiveId`,
+          )
+          .run({ ...params, archiveId });
+      } else {
+        archiveId = this.freeArchiveId(c);
+        this.db
+          .prepare(
+            `INSERT INTO conversations (archive_id, source, original_id, title, created_at, updated_at,
+               pinned, pinned_by_user, project, content_hash, char_count, message_count)
+             VALUES (@archiveId, @source, @originalId, @title, @createdAt, @updatedAt,
+               @pinned, @pinnedByUser, @project, @hash, @charCount, @messageCount)`,
+          )
+          .run({ ...params, archiveId });
+      }
 
       this.db.prepare('DELETE FROM messages WHERE archive_id = ?').run(archiveId);
       const insert = this.db.prepare(
@@ -149,25 +179,50 @@ export class ArchiveStore {
           JSON.stringify(m.attachments),
         );
       }
-      return { result: existing ? 'updated' : 'added', pinned };
+      return { result: existing ? 'updated' : 'added', archiveId };
     })();
 
-    if (result.result !== 'unchanged') {
-      const stored = this.get(this.archiveIdFor(c));
+    const changed = outcome.result === 'added' || outcome.result === 'updated';
+    if (changed || !existsSync(this.markdownPath(outcome.archiveId))) {
+      const stored = this.get(outcome.archiveId);
       if (stored) this.writeMarkdown(stored);
     }
-    return result.result;
+    return outcome;
   }
 
-  private archiveIdFor(c: Conversation): string {
-    const row = this.db
-      .prepare('SELECT archive_id FROM conversations WHERE source = ? AND original_id = ?')
-      .get(c.source, c.originalId) as { archive_id: string };
-    return row.archive_id;
+  /** `c.archiveId`, or the same ID with a longer hash suffix if another conversation holds it. */
+  private freeArchiveId(c: Conversation): string {
+    const taken = this.db.prepare('SELECT 1 FROM conversations WHERE archive_id = ?');
+    if (!taken.get(c.archiveId)) return c.archiveId;
+    for (let hexChars = 8; hexChars <= 64; hexChars += 2) {
+      const candidate = makeArchiveId(c.source, c.originalId, c.createdAt, hexChars);
+      if (!taken.get(candidate)) return candidate;
+    }
+    throw new Error(`No free archive ID for ${c.source} conversation ${c.originalId}`);
+  }
+
+  /** Rewrites every conversation's Markdown file; returns how many were written. */
+  rebuildMarkdown(): number {
+    mkdirSync(join(this.dir, 'conversations'), { recursive: true });
+    const ids = this.db.prepare('SELECT archive_id FROM conversations ORDER BY archive_id').all() as {
+      archive_id: string;
+    }[];
+    let n = 0;
+    for (const { archive_id } of ids) {
+      const c = this.get(archive_id);
+      if (!c) continue;
+      this.writeMarkdown(c);
+      n++;
+    }
+    return n;
+  }
+
+  private markdownPath(archiveId: string): string {
+    return join(this.dir, 'conversations', `${archiveId}.md`);
   }
 
   private writeMarkdown(c: Conversation): void {
-    const file = join(this.dir, 'conversations', `${c.archiveId}.md`);
+    const file = this.markdownPath(c.archiveId);
     const tmp = `${file}.tmp`;
     writeFileSync(tmp, renderConversation(c), 'utf8');
     renameSync(tmp, file);
@@ -195,7 +250,7 @@ export class ArchiveStore {
         (a, b) =>
           Number(b.branch === 'main') - Number(a.branch === 'main') ||
           a.order - b.order ||
-          a.branch.localeCompare(b.branch),
+          (a.branch < b.branch ? -1 : a.branch > b.branch ? 1 : 0),
       );
     return {
       archiveId: row.archive_id,
@@ -254,10 +309,10 @@ export class ArchiveStore {
   logImport(e: ImportLogEntry): void {
     this.db
       .prepare(
-        `INSERT INTO imports (source, export_path, imported_at, added, updated, unchanged, skipped)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO imports (source, export_path, imported_at, added, updated, unchanged, stale, skipped)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(e.source, e.exportPath, e.importedAt, e.added, e.updated, e.unchanged, e.skipped);
+      .run(e.source, e.exportPath, e.importedAt, e.added, e.updated, e.unchanged, e.stale, e.skipped);
   }
 
   listImports(): ImportLogEntry[] {
@@ -268,6 +323,7 @@ export class ArchiveStore {
       added: number;
       updated: number;
       unchanged: number;
+      stale: number;
       skipped: number;
     }>;
     return rows.map((r) => ({
@@ -277,6 +333,7 @@ export class ArchiveStore {
       added: r.added,
       updated: r.updated,
       unchanged: r.unchanged,
+      stale: r.stale,
       skipped: r.skipped,
     }));
   }

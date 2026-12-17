@@ -12,15 +12,19 @@ const CHECK_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const sha256 = (s: string): Buffer => createHash('sha256').update(s, 'utf8').digest();
 
-/** `<PREFIX>-<YYYY>-<MMDD>-<6 hex>`; the date is the creation date in UTC. */
-export function archiveId(service: ServiceId, originalId: string, createdAt: string): string {
+/**
+ * `<PREFIX>-<YYYY>-<MMDD>-<hex>`; the date is the creation date in UTC and the hex is the
+ * first `hexChars` (default 6) of sha256(service:originalId). The archive store asks for a
+ * longer suffix only when the short one is already taken by another conversation.
+ */
+export function archiveId(service: ServiceId, originalId: string, createdAt: string, hexChars = 6): string {
   const d = new Date(createdAt);
   if (Number.isNaN(d.getTime())) throw new Error(`Invalid createdAt: ${createdAt}`);
   const iso = d.toISOString(); // always UTC
   const yyyy = iso.slice(0, 4);
   const mmdd = iso.slice(5, 7) + iso.slice(8, 10);
-  const hex6 = sha256(`${service}:${originalId}`).toString('hex').slice(0, 6);
-  return `${PREFIXES[service]}-${yyyy}-${mmdd}-${hex6}`;
+  const hex = sha256(`${service}:${originalId}`).toString('hex').slice(0, hexChars);
+  return `${PREFIXES[service]}-${yyyy}-${mmdd}-${hex}`;
 }
 
 /** sha256 hex over title and each message's role, text and branch. Timestamps are excluded. */

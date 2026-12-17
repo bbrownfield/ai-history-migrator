@@ -30,9 +30,9 @@ const importAll = () => migrate('import', fx('chatgpt', 'single'), fx('claude'),
 test('import prints one count line per export', () => {
   const r = importAll();
   expect(r.code).toBe(0);
-  expect(r.out).toMatch(/^chatgpt: added \d+, updated 0, unchanged 0, skipped \d+$/m);
-  expect(r.out).toMatch(/^claude: added \d+, updated 0, unchanged 0, skipped \d+$/m);
-  expect(r.out).toMatch(/^gemini: added \d+, updated 0, unchanged 0, skipped \d+$/m);
+  expect(r.out).toMatch(/^chatgpt: added \d+, updated 0, unchanged 0, stale 0, skipped \d+$/m);
+  expect(r.out).toMatch(/^claude: added \d+, updated 0, unchanged 0, stale 0, skipped \d+$/m);
+  expect(r.out).toMatch(/^gemini: added \d+, updated 0, unchanged 0, stale 0, skipped \d+$/m);
   expect(importAll().out).toMatch(/^chatgpt: added 0, updated 0, unchanged [1-9]/m);
 });
 
