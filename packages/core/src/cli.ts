@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Command, CommanderError } from 'commander';
 import { importExport } from './readers/index.js';
+import { oneLine } from './text.js';
 import { ArchiveStore } from './store/ArchiveStore.js';
 import type { ServiceId } from './types.js';
 import { writePackage } from './writers/writePackage.js';
@@ -63,7 +64,7 @@ function listCmd(opts: { archive: string; source?: string; pinned?: boolean }): 
     if (opts.pinned) items = items.filter((i) => i.pinned === true);
     for (const i of items) {
       out(
-        [i.archiveId, i.source, i.updatedAt.slice(0, 10), i.charCount, i.pinned ? 'pinned' : '-', i.title].join('  '),
+        [i.archiveId, i.source, i.updatedAt.slice(0, 10), i.charCount, i.pinned ? 'pinned' : '-', oneLine(i.title)].join('  '),
       );
     }
     return 0;
@@ -163,5 +164,6 @@ export async function run(argv: string[]): Promise<number> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  process.exit(await run(process.argv));
+  // exitCode rather than exit(), so piped output is flushed before the process ends.
+  process.exitCode = await run(process.argv);
 }

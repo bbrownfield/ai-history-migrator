@@ -2,8 +2,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { run } from '../src/cli.js';
+import { archiveId } from '../src/ids.js';
+import { ArchiveStore } from '../src/store/ArchiveStore.js';
 
 const root = join(__dirname, '..', '..', '..');
 const cli = join(__dirname, '..', 'dist', 'cli.js');
@@ -104,6 +106,31 @@ test('error cases exit 1 with a single stderr line', () => {
 });
 
 test('run() returns the exit code in-process', async () => {
-  const code = await run(['node', 'migrate', 'list', '--archive', join(tmp, 'missing')]);
-  expect(code).toBe(1);
+  const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  try {
+    const code = await run(['node', 'migrate', 'list', '--archive', join(tmp, 'missing')]);
+    expect(code).toBe(1);
+    expect(String(write.mock.calls[0]?.[0])).toMatch(/^Archive not found: /);
+  } finally {
+    write.mockRestore();
+  }
+});
+
+test('list shows a multi-line title on one line', async () => {
+  const store = ArchiveStore.open(archive);
+  const createdAt = '2024-03-12T10:00:00Z';
+  store.upsert({
+    archiveId: archiveId('chatgpt', 'ml', createdAt), source: 'chatgpt', originalId: 'ml',
+    title: 'Two\nlines  here', createdAt, updatedAt: createdAt, pinned: null, project: null,
+    messages: [{ order: 0, role: 'user', text: 'x', time: null, model: null, branch: 'main', attachments: [] }],
+  });
+  store.close();
+  const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  try {
+    expect(await run(['node', 'migrate', 'list', '--archive', archive])).toBe(0);
+    const printed = write.mock.calls.map((c) => String(c[0])).join('');
+    expect(printed).toMatch(/  Two lines here\n$/);
+  } finally {
+    write.mockRestore();
+  }
 });

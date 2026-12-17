@@ -1,3 +1,4 @@
+import { oneLine } from '../text.js';
 import type { Attachment, Conversation, Message } from '../types.js';
 
 const capitalise = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -23,7 +24,8 @@ const branchKey = (branch: string): number => {
 /**
  * Renders a conversation as Markdown. Message text is inserted as-is (no
  * escaping) so content survives byte for byte; only trailing newlines at the
- * very end of the file are normalised to one.
+ * very end of the file are normalised to one, and the title line has its
+ * whitespace collapsed (the archive keeps the exact title).
  */
 export function renderConversation(c: Conversation): string {
   const byOrder = [...c.messages].sort((a, b) => a.order - b.order);
@@ -31,7 +33,7 @@ export function renderConversation(c: Conversation): string {
   const alts = byOrder.filter((m) => m.branch !== 'main');
 
   const header = [
-    `# ${c.title}`,
+    `# ${oneLine(c.title)}`,
     '',
     `Archive ID: ${c.archiveId}`,
     `Source: ${c.source}`,
@@ -47,7 +49,7 @@ export function renderConversation(c: Conversation): string {
   if (alts.length > 0) {
     blocks.push('## Alternate branches');
     const names = [...new Set(alts.map((m) => m.branch))].sort(
-      (a, b) => branchKey(a) - branchKey(b) || a.localeCompare(b),
+      (a, b) => branchKey(a) - branchKey(b) || (a < b ? -1 : a > b ? 1 : 0),
     );
     for (const name of names) {
       blocks.push(`### ${name}`);

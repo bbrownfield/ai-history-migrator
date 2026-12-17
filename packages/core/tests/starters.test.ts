@@ -36,6 +36,11 @@ describe('buildStarter', () => {
     for (let i = 1; i < idx.length; i++) expect(idx[i]!).toBeGreaterThan(idx[i - 1]!);
   });
 
+  test('puts a multi-line title on one line', () => {
+    const t = buildStarter(sample({ title: 'First line\r\nsecond   line' }), 's', 'MIG-ABC234');
+    expect(t).toContain('Original title: First line second line\n');
+  });
+
   test('tells the AI to look up the full conversation by archive ID', () => {
     expect(text).toMatch(/look up the full conversation.*CGPT-2024-0312-a1b2c3/s);
   });

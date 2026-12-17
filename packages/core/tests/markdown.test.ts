@@ -82,6 +82,26 @@ describe('renderConversation', () => {
     expect(out.indexOf('alt-one-text')).toBeLessThan(out.indexOf('alt-two-text'));
   });
 
+  it('orders alt-2 before alt-10 (numeric, not text, order)', () => {
+    const out = renderConversation(
+      conv({
+        messages: [
+          msg({ order: 0, text: 'main-one' }),
+          msg({ order: 1, text: 'ten-text', branch: 'alt-10' }),
+          msg({ order: 2, text: 'two-text', branch: 'alt-2' }),
+          msg({ order: 3, text: 'other-text', branch: 'zz' }),
+        ],
+      }),
+    );
+    expect(out.indexOf('### alt-2')).toBeLessThan(out.indexOf('### alt-10'));
+    expect(out.indexOf('### alt-10')).toBeLessThan(out.indexOf('### zz'));
+  });
+
+  it('collapses whitespace in the title line only', () => {
+    const out = renderConversation(conv({ title: '  Line one\n\nline\ttwo  ' }));
+    expect(out.startsWith('# Line one line two\n')).toBe(true);
+  });
+
   it('has no alternate section when there are no alternates', () => {
     expect(renderConversation(conv())).not.toContain('Alternate branches');
   });

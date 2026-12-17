@@ -1,3 +1,4 @@
+import { oneLine } from './text.js';
 import type { Conversation, ServiceId } from './types.js';
 
 export const SERVICE_NAMES: Record<ServiceId, string> = {
@@ -16,7 +17,7 @@ export function buildStarter(c: Conversation, summary: string, checkCode: string
   return [
     `This chat continues a conversation I had in ${SERVICE_NAMES[c.source]}. I moved my history here, and this is the pinned thread for that conversation.`,
     '',
-    `Original title: ${c.title}`,
+    `Original title: ${oneLine(c.title)}`,
     `Archive ID: ${c.archiveId}`,
     `Originally created: ${day(c.createdAt)}`,
     `Last updated: ${day(c.updatedAt)}`,
