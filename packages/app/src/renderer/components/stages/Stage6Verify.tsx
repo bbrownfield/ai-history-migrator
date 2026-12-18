@@ -1,14 +1,57 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useStore } from '../../state/store'
+import CheckCodeInput from './CheckCodeInput'
+
+type AutoStatus = 'checking' | 'verified' | 'failed'
 
 export default function Stage6Verify(): React.JSX.Element {
-  const checklist = useStore((s) => s.verificationSteps)
+  const verificationSteps = useStore((s) => s.verificationSteps)
+  const outputPath = useStore((s) => s.outputPath)
   const stageStatus = useStore((s) => s.stageStatuses[6])
   const setStageStatus = useStore((s) => s.setStageStatus)
+  const setStepVerified = useStore((s) => s.setStepVerified)
+  const resetStep = useStore((s) => s.resetStep)
 
-  const isDone = stageStatus === 'done'
+  const [autoStatus, setAutoStatus] = useState<Record<string, AutoStatus>>({})
+  const ranAutoCheck = useRef(false)
 
-  if (checklist.length === 0) {
+  // Auto-check 'auto' steps on mount
+  useEffect(() => {
+    if (ranAutoCheck.current || !outputPath) return
+    ranAutoCheck.current = true
+    for (const step of verificationSteps) {
+      if (step.verify === 'auto' && step.status === 'waiting') {
+        const id = step.id
+        setAutoStatus((prev) => ({ ...prev, [id]: 'checking' }))
+        window.api.checkCloud(outputPath)
+          .then((result) => {
+            if (result.verified) {
+              setStepVerified(id)
+              setAutoStatus((prev) => ({ ...prev, [id]: 'verified' }))
+            } else {
+              setAutoStatus((prev) => ({ ...prev, [id]: 'failed' }))
+            }
+          })
+          .catch(() => {
+            setAutoStatus((prev) => ({ ...prev, [id]: 'failed' }))
+          })
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Advance stage to 'verified' once every step is done
+  useEffect(() => {
+    if (
+      verificationSteps.length > 0 &&
+      verificationSteps.every((s) => s.status === 'verified') &&
+      stageStatus !== 'verified'
+    ) {
+      setStageStatus(6, 'verified')
+    }
+  }, [verificationSteps, stageStatus, setStageStatus])
+
+  if (verificationSteps.length === 0) {
     return (
       <div className="flex-1 p-8">
         <p className="text-gray-500 text-base">Complete stage 5 first.</p>
@@ -16,63 +59,138 @@ export default function Stage6Verify(): React.JSX.Element {
     )
   }
 
-  if (isDone) {
-    return (
-      <div className="flex-1 p-8">
-        <h2 className="text-xl font-semibold text-gray-900 mb-6">Verify</h2>
-        <p className="text-green-700 font-medium text-base mb-6">All done!</p>
-        <div className="space-y-3">
-          {checklist.map((item) =>
-            item.verify !== 'manual' ? (
-              <div key={item.id} className="flex items-start gap-3">
-                <span className="text-xs text-gray-400 italic mt-0.5">Verification coming in Plan 4</span>
-                <span className="text-sm text-gray-500">{item.text}</span>
-              </div>
-            ) : (
-              <div key={item.id} className="flex items-start gap-3">
-                <span className="text-green-600" aria-label="done">&#10003;</span>
-                <span className="text-sm text-gray-700">{item.text}</span>
-              </div>
-            )
-          )}
-        </div>
-      </div>
-    )
-  }
+  const allVerified = verificationSteps.every((s) => s.status === 'verified')
 
-  function handleDone(): void {
-    setStageStatus(6, 'done')
+  function retryAutoStep(id: string): void {
+    if (!outputPath) return
+    setAutoStatus((prev) => ({ ...prev, [id]: 'checking' }))
+    window.api.checkCloud(outputPath)
+      .then((result) => {
+        if (result.verified) {
+          setStepVerified(id)
+          setAutoStatus((prev) => ({ ...prev, [id]: 'verified' }))
+        } else {
+          setAutoStatus((prev) => ({ ...prev, [id]: 'failed' }))
+        }
+      })
+      .catch(() => {
+        setAutoStatus((prev) => ({ ...prev, [id]: 'failed' }))
+      })
   }
-
-  const manualItems = checklist.filter((item) => !item.verify !== 'manual')
-  const doneEnabled = manualItems.length > 0 || checklist.length > 0
 
   return (
     <div className="flex-1 p-8">
-      <h2 className="text-xl font-semibold text-gray-900 mb-6">Verify</h2>
-      <div className="space-y-3 mb-6">
-        {checklist.map((item) =>
-          item.verify !== 'manual' ? (
-            <div key={item.id} className="flex items-start gap-3">
-              <span className="text-xs text-gray-400 italic mt-0.5">Verification coming in Plan 4</span>
-              <span className="text-sm text-gray-500">{item.text}</span>
-            </div>
-          ) : (
-            <div key={item.id} className="flex items-start gap-3">
-              <span className="text-green-600" aria-label="done">&#10003;</span>
-              <span className="text-sm text-gray-700">{item.text}</span>
+      <h2 className="text-xl font-semibold text-gray-900 mb-2">Verify</h2>
+      <p className="text-sm text-gray-500 mb-6">
+        Follow the setup checklist in your destination AI, then verify each step here.
+      </p>
+
+      {allVerified && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg" role="status">
+          <p className="text-green-700 font-medium">All steps verified ✓</p>
+        </div>
+      )}
+
+      <div className="space-y-6">
+        {verificationSteps.map((step) => {
+          const isVerified = step.status === 'verified'
+
+          return (
+            <div key={step.id} className="flex items-start gap-3">
+              <div className="mt-0.5 flex-shrink-0">
+                {isVerified ? (
+                  <span
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold"
+                    aria-label="verified"
+                  >
+                    ✓
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-100 text-gray-400 text-xs"
+                    aria-hidden="true"
+                  >
+                    ○
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <p className={`text-sm ${isVerified ? 'text-gray-400' : 'text-gray-700'}`}>
+                  {step.text}
+                </p>
+
+                {/* Manual step */}
+                {step.verify === 'manual' && (
+                  <div className="mt-2">
+                    {isVerified ? (
+                      <button
+                        type="button"
+                        onClick={() => resetStep(step.id)}
+                        className="text-xs text-gray-400 underline hover:text-gray-600 focus:outline-none"
+                      >
+                        Re-verify
+                      </button>
+                    ) : (
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={false}
+                          onChange={() => setStepVerified(step.id)}
+                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          aria-label={`Mark done: ${step.text}`}
+                        />
+                        <span className="text-xs text-gray-500">Mark as done</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {/* Code step */}
+                {step.verify === 'code' && step.expectedCode && (
+                  <CheckCodeInput
+                    stepId={step.id}
+                    expected={step.expectedCode}
+                    verified={isVerified}
+                    onVerified={() => setStepVerified(step.id)}
+                    onReset={() => resetStep(step.id)}
+                  />
+                )}
+
+                {/* Auto step */}
+                {step.verify === 'auto' && (
+                  <div className="mt-2">
+                    {autoStatus[step.id] === 'checking' && (
+                      <span className="text-xs text-gray-500" aria-live="polite">Checking…</span>
+                    )}
+                    {autoStatus[step.id] === 'failed' && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-red-600" role="alert">Verification failed</span>
+                        <button
+                          type="button"
+                          onClick={() => retryAutoStep(step.id)}
+                          className="text-xs text-blue-600 underline hover:text-blue-800 focus:outline-none"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                    {isVerified && (
+                      <button
+                        type="button"
+                        onClick={() => resetStep(step.id)}
+                        className="text-xs text-gray-400 underline hover:text-gray-600 focus:outline-none"
+                      >
+                        Re-verify
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )
-        )}
+        })}
       </div>
-      <button
-        type="button"
-        onClick={handleDone}
-        disabled={!doneEnabled}
-        className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        Done
-      </button>
     </div>
   )
 }

@@ -42,6 +42,7 @@ function makeApi(buildPackageImpl?: () => Promise<typeof DEFAULT_RESULT>) {
     openDirectory: vi.fn().mockResolvedValue(null),
     buildPackage: buildPackageImpl ?? vi.fn().mockResolvedValue(DEFAULT_RESULT),
     openOutputFolder: vi.fn().mockResolvedValue(undefined),
+    openPath: vi.fn().mockResolvedValue(undefined),
   }
 }
 
@@ -158,6 +159,20 @@ describe('Stage5Wire', () => {
     fireEvent.click(screen.getByText('Open output folder'))
 
     expect(api.openOutputFolder).toHaveBeenCalledWith('/archive/packages/claude')
+  })
+
+  it('"Open setup checklist" button calls openPath with the checklist path', async () => {
+    const api = setupApi()
+
+    render(<Stage5Wire />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Open setup checklist')).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByText('Open setup checklist'))
+
+    expect(api.openPath).toHaveBeenCalledWith('/archive/packages/claude/setup-checklist.md')
   })
 
   it('shows error message when buildPackage rejects', async () => {
