@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeChecklistDoc } from './checklistDoc.js';
 import { makeCheckCode } from '../ids.js';
 import { SUMMARY_CHARS, extractiveSummarizer, indexEntry, planUpload } from '../plan/planner.js';
 import type { Summarizer } from '../plan/planner.js';
@@ -231,5 +232,6 @@ export async function writePackage(store: ArchiveStore, opts: PackageOptions): P
   };
   manifest.checklist = checklistFor(destination, manifest);
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  writeChecklistDoc(manifest.checklist, outDir);
   return manifest;
 }
