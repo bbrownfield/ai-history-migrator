@@ -28,6 +28,7 @@ win:
 
 linux:
   icon: build/icons/
+  artifactName: "${productName}-${version}-${arch}.${ext}"
   target:
     - target: AppImage
       arch: [x64]
