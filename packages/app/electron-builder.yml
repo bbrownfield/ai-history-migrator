@@ -1,0 +1,43 @@
+appId: com.brownfield.ai-history-migrator
+productName: AI History Migrator
+copyright: "Copyright © 2026 Benjamin Brownfield"
+electronVersion: "33.4.11"
+
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.ts"
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icons/icon.icns
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+
+win:
+  icon: build/icons/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+
+linux:
+  icon: build/icons/
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+publish:
+  provider: github
+  owner: placeholder-owner
+  repo: ai-history-migrator

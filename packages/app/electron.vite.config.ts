@@ -5,10 +5,10 @@ import { resolve } from 'path'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()]
+    plugins: [externalizeDepsPlugin({ exclude: ['@ai-history-migrator/core', 'electron-store'] })]
   },
   preload: {
-    plugins: [externalizeDepsPlugin()]
+    plugins: [externalizeDepsPlugin({ exclude: ['@ai-history-migrator/core', 'electron-store'] })]
   },
   renderer: {
     root: resolve(__dirname, 'src/renderer'),

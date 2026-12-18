@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Dark slate circle background -->
+  <circle cx="512" cy="512" r="512" fill="#1e293b"/>
+
+  <!-- Upper arc: blue, curving left→right, arrowhead pointing right -->
+  <!-- Arc from roughly 200,340 sweeping through top to 824,340 -->
+  <path d="M 220 400 C 220 220, 804 220, 804 400"
+        fill="none" stroke="#3b82f6" stroke-width="64" stroke-linecap="round"/>
+  <!-- Arrowhead at right end pointing right/down -->
+  <polygon points="804,400 740,340 740,460" fill="#3b82f6"/>
+
+  <!-- Lower arc: violet, curving right→left, arrowhead pointing left -->
+  <!-- Arc from roughly 804,624 sweeping through bottom to 220,624 -->
+  <path d="M 804 624 C 804 804, 220 804, 220 624"
+        fill="none" stroke="#8b5cf6" stroke-width="64" stroke-linecap="round"/>
+  <!-- Arrowhead at left end pointing left/up -->
+  <polygon points="220,624 284,564 284,684" fill="#8b5cf6"/>
+</svg>

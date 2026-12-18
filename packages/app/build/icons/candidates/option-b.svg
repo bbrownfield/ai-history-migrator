@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Amber rounded square background -->
+  <rect x="0" y="0" width="1024" height="1024" rx="180" ry="180" fill="#f59e0b"/>
+  <!-- Inner amber glow (darker overlay at edges) -->
+  <rect x="40" y="40" width="944" height="944" rx="150" ry="150" fill="none"
+        stroke="#b45309" stroke-width="80" opacity="0.4"/>
+
+  <!-- Open box outline (white, thick) -->
+  <!-- Box bottom and sides, open at top -->
+  <path d="M 280 560 L 280 760 L 744 760 L 744 560"
+        fill="none" stroke="white" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Left flap -->
+  <path d="M 280 560 L 220 480" fill="none" stroke="white" stroke-width="52" stroke-linecap="round"/>
+  <!-- Right flap -->
+  <path d="M 744 560 L 804 480" fill="none" stroke="white" stroke-width="52" stroke-linecap="round"/>
+  <!-- Back top edge of box -->
+  <path d="M 220 480 L 804 480"
+        fill="none" stroke="white" stroke-width="52" stroke-linecap="round"/>
+
+  <!-- Clock face inside box (white circle) -->
+  <circle cx="512" cy="380" r="140" fill="none" stroke="white" stroke-width="44"/>
+  <!-- Clock hands -->
+  <!-- Hour hand pointing to ~10 o'clock -->
+  <line x1="512" y1="380" x2="460" y2="310" stroke="white" stroke-width="36" stroke-linecap="round"/>
+  <!-- Minute hand pointing to ~12 o'clock -->
+  <line x1="512" y1="380" x2="512" y2="280" stroke="white" stroke-width="28" stroke-linecap="round"/>
+  <!-- Center dot -->
+  <circle cx="512" cy="380" r="18" fill="white"/>
+</svg>

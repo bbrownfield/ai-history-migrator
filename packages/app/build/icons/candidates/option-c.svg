@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Dark teal circle background -->
+  <circle cx="512" cy="512" r="512" fill="#0f4c5c"/>
+
+  <!-- Left hexagon outline (cyan) centered at ~300,512, radius ~160 -->
+  <polygon points="300,352 438,432 438,592 300,672 162,592 162,432"
+           fill="none" stroke="#22d3ee" stroke-width="44" stroke-linejoin="round"/>
+
+  <!-- Right hexagon outline (cyan) centered at ~724,512, radius ~160 -->
+  <polygon points="724,352 862,432 862,592 724,672 586,592 586,432"
+           fill="none" stroke="#22d3ee" stroke-width="44" stroke-linejoin="round"/>
+
+  <!-- Connecting horizontal arrow (white) from right edge of left hex to left edge of right hex -->
+  <!-- Right edge of left hex: ~438,512; Left edge of right hex: ~586,512 -->
+  <line x1="438" y1="512" x2="556" y2="512" stroke="white" stroke-width="44" stroke-linecap="round"/>
+  <!-- Arrowhead pointing right -->
+  <polygon points="586,512 530,462 530,562" fill="white"/>
+</svg>
