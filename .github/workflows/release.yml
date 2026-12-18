@@ -25,6 +25,7 @@ jobs:
         working-directory: packages/app
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          NODE_OPTIONS: --max-old-space-size=4096
           # Mac signing (add when certs available):
           # CSC_LINK: ${{ secrets.MAC_CERT_P12 }}
           # CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
