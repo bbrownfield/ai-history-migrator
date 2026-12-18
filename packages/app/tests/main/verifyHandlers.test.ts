@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { join } from 'node:path';
 
 // ---------------------------------------------------------------------------
 // Hoisted mocks
@@ -53,8 +54,8 @@ describe('verifyCode', () => {
 // ---------------------------------------------------------------------------
 
 describe('checkCloud', () => {
-  const OUTPUT_PATH = '/archive/packages/claude';
-  const MANIFEST_PATH = `${OUTPUT_PATH}/manifest.json`;
+  const OUTPUT_PATH = join('/', 'archive', 'packages', 'claude');
+  const MANIFEST_PATH = join(OUTPUT_PATH, 'manifest.json');
   const MANIFEST = JSON.stringify({
     files: ['archive-part-01.md', 'archive-part-02.md'],
   });

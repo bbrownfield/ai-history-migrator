@@ -1,5 +1,6 @@
 appId: com.brownfield.ai-history-migrator
 productName: AI History Migrator
+executableName: ai-history-migrator
 copyright: "Copyright © 2026 Benjamin Brownfield"
 electronVersion: "33.4.11"
 
