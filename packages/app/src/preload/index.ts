@@ -20,4 +20,9 @@ contextBridge.exposeInMainWorld('api', {
   platform: process.platform,
   closeWindow: () => ipcRenderer.invoke('win:close'),
   minimizeWindow: () => ipcRenderer.invoke('win:minimize'),
+  connectCloud: (provider: string) => ipcRenderer.invoke('cloud:connect', provider),
+  cloudStatus: (provider: string) => ipcRenderer.invoke('cloud:status', provider),
+  cloudSync: (provider: string, archivePath: string) =>
+    ipcRenderer.invoke('cloud:sync', provider, archivePath),
+  disconnectCloud: (provider: string) => ipcRenderer.invoke('cloud:disconnect', provider),
 });

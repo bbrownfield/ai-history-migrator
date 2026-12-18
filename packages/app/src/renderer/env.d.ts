@@ -17,5 +17,9 @@ interface Window {
     platform: string;
     closeWindow: () => Promise<void>;
     minimizeWindow: () => Promise<void>;
+    connectCloud: (provider: string) => Promise<{ accountName: string; quota: { used: number; total: number } }>;
+    cloudStatus: (provider: string) => Promise<{ token: unknown; account: string | null } | null>;
+    cloudSync: (provider: string, archivePath: string) => Promise<{ uploaded: number; skipped: number; errors: string[] }>;
+    disconnectCloud: (provider: string) => Promise<void>;
   };
 }

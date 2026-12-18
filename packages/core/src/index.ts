@@ -1,4 +1,7 @@
 export * from './types.js';
+export { createDrive, GoogleDrive } from './cloud/index.js';
+export type { CloudDrive, OAuthToken, CloudFile, SyncResult } from './cloud/index.js';
+export { TokenExpiredError } from './cloud/index.js';
 export { archiveId, contentHash, makeCheckCode } from './ids.js';
 export { openExport } from './exportFiles.js';
 export { ArchiveStore } from './store/ArchiveStore.js';

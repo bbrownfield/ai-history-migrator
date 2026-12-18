@@ -1,12 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'path'
 import { mkdirSync } from 'fs'
+import * as net from 'net'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
 import { handleOpenExternal } from './shellHandlers'
 import { createImportHandlers } from './importHandlers'
-import { importExport as coreImportExport, ArchiveStore, writePackage } from '@ai-history-migrator/core'
-import type { ServiceId } from '@ai-history-migrator/core'
+import { startOAuthFlow, exchangeGoogleCode } from './oauth'
+import { pushArchive } from './cloudSync'
+import { importExport as coreImportExport, ArchiveStore, writePackage, createDrive } from '@ai-history-migrator/core'
+import type { ServiceId, OAuthToken } from '@ai-history-migrator/core'
+import { google } from 'googleapis'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -61,6 +65,68 @@ ipcMain.handle('dialog:open-directory', async () => {
 
 ipcMain.handle('win:close', () => { BrowserWindow.getFocusedWindow()?.close() })
 ipcMain.handle('win:minimize', () => { BrowserWindow.getFocusedWindow()?.minimize() })
+
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer()
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address()
+      const port = typeof addr === 'object' && addr ? addr.port : 0
+      srv.close(() => resolve(port))
+    })
+    srv.on('error', reject)
+  })
+}
+
+ipcMain.handle('cloud:connect', async (_event, provider: string) => {
+  const port = await findFreePort()
+  const redirectUri = `http://localhost:${port}/callback`
+
+  const oauth2Client = new google.auth.OAuth2(
+    process.env['GOOGLE_CLIENT_ID'],
+    process.env['GOOGLE_CLIENT_SECRET'],
+    redirectUri,
+  )
+
+  const authUrl = oauth2Client.generateAuthUrl({
+    scope: [
+      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/userinfo.email',
+    ],
+    access_type: 'offline',
+  })
+
+  const code = await startOAuthFlow(authUrl, port)
+  const token = await exchangeGoogleCode(code, redirectUri)
+
+  store.set(`cloud.${provider}.token`, token)
+
+  const drive = createDrive(provider as 'google', token)
+  const accountName = await drive.getAccountName()
+  const quota = await drive.getQuota()
+
+  store.set(`cloud.${provider}.account`, accountName)
+
+  return { accountName, quota }
+})
+
+ipcMain.handle('cloud:status', (_event, provider: string) => {
+  const token = store.get(`cloud.${provider}.token`, null) as OAuthToken | null
+  const account = store.get(`cloud.${provider}.account`, null) as string | null
+  if (!token) return null
+  return { token, account }
+})
+
+ipcMain.handle('cloud:sync', async (_event, provider: string, archivePath: string) => {
+  const token = store.get(`cloud.${provider}.token`, null) as OAuthToken | null
+  if (!token) throw new Error(`No token stored for provider ${provider}`)
+  return await pushArchive(provider as 'google', token, archivePath)
+})
+
+ipcMain.handle('cloud:disconnect', (_event, provider: string) => {
+  store.delete(`cloud.${provider}.token`)
+  store.delete(`cloud.${provider}.account`)
+})
 
 ipcMain.handle('package:build', async (_event, archivePath: string, dest: string) => {
   const outDir = join(archivePath, 'packages', dest)
