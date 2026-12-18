@@ -1,4 +1,6 @@
 .superpowers/
 node_modules/
 dist/
+packages/app/out/
+packages/core/dist/
 *.tsbuildinfo
