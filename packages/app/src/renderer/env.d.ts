@@ -16,6 +16,7 @@ interface Window {
       checklist: Array<{ id: string; text: string; autoVerified: boolean }>;
       syncResult?: { uploaded: number; skipped: number; errors: string[] };
       syncError?: string;
+      summaryWarning?: string;
     }>;
     openOutputFolder: (path: string) => Promise<void>;
     platform: string;

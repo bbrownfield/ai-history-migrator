@@ -4,6 +4,11 @@ import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-libra
 import App from '../../src/renderer/App'
 import { useStore } from '../../src/renderer/state/store'
 
+// Mock ApiKeySettings to avoid needing window.api.getApiKeySettings in every test
+vi.mock('../../src/renderer/components/settings/ApiKeySettings', () => ({
+  default: () => <div data-testid="api-key-settings">API Key Settings</div>,
+}))
+
 afterEach(async () => {
   await act(async () => {
     cleanup()

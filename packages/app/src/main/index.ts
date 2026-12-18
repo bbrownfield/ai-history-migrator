@@ -1,6 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'path'
-import { mkdirSync } from 'fs'
 import * as net from 'net'
 import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
@@ -8,8 +7,9 @@ import { handleOpenExternal } from './shellHandlers'
 import { createImportHandlers } from './importHandlers'
 import { startOAuthFlow, exchangeGoogleCode, exchangeOneDriveCode, exchangeDropboxCode } from './oauth'
 import { pushArchive } from './cloudSync'
-import { importExport as coreImportExport, ArchiveStore, writePackage, createDrive } from '@ai-history-migrator/core'
-import type { ServiceId, OAuthToken } from '@ai-history-migrator/core'
+import { importExport as coreImportExport, ArchiveStore, createDrive } from '@ai-history-migrator/core'
+import type { OAuthToken } from '@ai-history-migrator/core'
+import { handlePackageBuild } from './packageBuildHandler.js'
 import { google } from 'googleapis'
 
 function createWindow(): void {
@@ -184,40 +184,11 @@ ipcMain.handle('settings:consent', (_event, provider: string, consented: boolean
 })
 
 ipcMain.handle('package:build', async (_event, archivePath: string, dest: string) => {
-  const outDir = join(archivePath, 'packages', dest)
-  mkdirSync(outDir, { recursive: true })
-  const archiveStore = new ArchiveStore(archivePath)
-  const manifest = await writePackage(archiveStore, {
-    destination: dest as ServiceId,
-    outDir,
+  return handlePackageBuild(archivePath, dest, {
+    getAiKey: (p) => store.get(`ai.${p}.key`) as string | undefined,
+    getAiConsent: (p) => (store.get(`ai.${p}.consented`) as boolean | undefined) ?? false,
+    getCloudToken: getStoredCloudToken,
   })
-
-  const response: {
-    outputPath: string;
-    checklist: { id: string; text: string; autoVerified: boolean }[];
-    syncResult?: { uploaded: number; skipped: number; errors: string[] };
-    syncError?: string;
-  } = {
-    outputPath: outDir,
-    checklist: manifest.checklist.map((step) => ({
-      id: step.id,
-      text: step.text,
-      autoVerified: step.verify !== 'manual',
-    })),
-  }
-
-  // Trigger cloud sync if a provider is connected
-  const cloudInfo = getStoredCloudToken()
-  if (cloudInfo) {
-    try {
-      const syncResult = await pushArchive(cloudInfo.provider, cloudInfo.token, archivePath)
-      response.syncResult = syncResult
-    } catch (err) {
-      response.syncError = err instanceof Error ? err.message : String(err)
-    }
-  }
-
-  return response
 })
 
 app.whenReady().then(() => {

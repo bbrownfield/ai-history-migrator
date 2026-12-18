@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
 import StagePanel from './components/StagePanel'
+import ApiKeySettings from './components/settings/ApiKeySettings'
 import { loadPersistedState } from './state/persist'
 import { useStore } from './state/store'
 
@@ -17,6 +18,7 @@ export const STAGE_NAMES: string[] = [
 export default function App(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [showWelcome, setShowWelcome] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const activeStage = useStore(s => s.activeStage)
   const resetDashboard = useStore(s => s.resetDashboard)
 
@@ -60,27 +62,36 @@ export default function App(): React.JSX.Element {
           <span className="text-sm font-medium text-gray-700 select-none">
             AI History Migrator
           </span>
-          {showCustomControls && (
-            <div
-              className="flex items-center gap-2"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          <div
+            className="flex items-center gap-2"
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          >
+            <button
+              onClick={() => setSettingsOpen(o => !o)}
+              className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
+              aria-label="Settings"
             >
-              <button
-                onClick={() => window.api.minimizeWindow()}
-                className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
-                aria-label="Minimise"
-              >
-                −
-              </button>
-              <button
-                onClick={() => window.api.closeWindow()}
-                className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-red-100 hover:text-red-600 rounded text-xs"
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-          )}
+              ⚙
+            </button>
+            {showCustomControls && (
+              <>
+                <button
+                  onClick={() => window.api.minimizeWindow()}
+                  className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
+                  aria-label="Minimise"
+                >
+                  −
+                </button>
+                <button
+                  onClick={() => window.api.closeWindow()}
+                  className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-red-100 hover:text-red-600 rounded text-xs"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </>
+            )}
+          </div>
         </div>
         <div className="flex-1 flex items-center justify-center">
           <div className="max-w-md w-full px-8 py-10 text-center">
@@ -114,7 +125,7 @@ export default function App(): React.JSX.Element {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-white">
+    <div className="flex flex-col h-screen bg-white relative">
       <div
         className="drag-region flex items-center justify-between px-4 bg-gray-100 border-b border-gray-200"
         style={{ height: '40px', WebkitAppRegion: 'drag' } as React.CSSProperties}
@@ -122,27 +133,36 @@ export default function App(): React.JSX.Element {
         <span className="text-sm font-medium text-gray-700 select-none">
           AI History Migrator
         </span>
-        {showCustomControls && (
-          <div
-            className="flex items-center gap-2"
-            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        <div
+          className="flex items-center gap-2"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        >
+          <button
+            onClick={() => setSettingsOpen(o => !o)}
+            className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
+            aria-label="Settings"
           >
-            <button
-              onClick={() => window.api.minimizeWindow()}
-              className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
-              aria-label="Minimise"
-            >
-              −
-            </button>
-            <button
-              onClick={() => window.api.closeWindow()}
-              className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-red-100 hover:text-red-600 rounded text-xs"
-              aria-label="Close"
-            >
-              ×
-            </button>
-          </div>
-        )}
+            ⚙
+          </button>
+          {showCustomControls && (
+            <>
+              <button
+                onClick={() => window.api.minimizeWindow()}
+                className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-200 rounded text-xs"
+                aria-label="Minimise"
+              >
+                −
+              </button>
+              <button
+                onClick={() => window.api.closeWindow()}
+                className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-red-100 hover:text-red-600 rounded text-xs"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
       </div>
       <div className="flex-1 flex overflow-hidden">
         <div style={{ width: '220px', flexShrink: 0 }}>
@@ -150,6 +170,25 @@ export default function App(): React.JSX.Element {
         </div>
         <div className="flex-1 flex overflow-auto">
           <StagePanel />
+        </div>
+      </div>
+      {/* Settings slide-in panel */}
+      <div
+        className={`fixed top-0 right-0 h-full w-96 bg-white shadow-xl z-50 transition-transform duration-200 ${settingsOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        aria-label="Settings panel"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+          <span className="text-base font-semibold text-gray-900">Settings</span>
+          <button
+            onClick={() => setSettingsOpen(false)}
+            className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-100 rounded"
+            aria-label="Close settings"
+          >
+            ×
+          </button>
+        </div>
+        <div className="overflow-auto h-full pb-16">
+          <ApiKeySettings />
         </div>
       </div>
     </div>
