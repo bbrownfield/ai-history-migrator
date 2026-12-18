@@ -4,7 +4,7 @@
  * Extracted for testability — Electron is injected.
  */
 
-import { startDownloadsWatcher } from './watcher.js';
+import { startDownloadsWatcher, cloudSyncFolder } from './watcher.js';
 import type { WatchEvent } from './watcher.js';
 import { pushArchive } from './cloudSync.js';
 import type { OAuthToken, SyncResult } from '@ai-history-migrator/core';
@@ -41,6 +41,13 @@ export function createImportHandlers(deps: ImportDeps) {
     if (stopWatcher) {
       stopWatcher();
       stopWatcher = null;
+    }
+
+    const cloudInfo = deps.getCloudToken();
+    const extraDirs: string[] = [];
+    if (cloudInfo) {
+      const folder = cloudSyncFolder(cloudInfo.provider);
+      if (folder) extraDirs.push(folder);
     }
 
     stopWatcher = startDownloadsWatcher(async (event: WatchEvent) => {
@@ -104,7 +111,7 @@ export function createImportHandlers(deps: ImportDeps) {
         };
         wc?.send('import:progress', errorData);
       }
-    });
+    }, extraDirs);
   }
 
   function handleStop(): void {

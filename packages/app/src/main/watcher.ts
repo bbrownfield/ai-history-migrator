@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import os from 'os';
+import os from 'node:os';
 
 export interface WatchEvent {
   service: string;
@@ -30,27 +30,59 @@ function detectService(filename: string): string | null {
 
 export function startDownloadsWatcher(
   onFile: (event: WatchEvent) => void,
-  watchDir?: string,
+  extraDirs?: string[],
 ): () => void {
-  const dir = watchDir ?? path.join(os.homedir(), 'Downloads');
+  const downloadsDir = path.join(os.homedir(), 'Downloads');
+  const allDirs = [downloadsDir, ...(extraDirs ?? [])];
   const seen = new Set<string>();
+  const watchers: fs.FSWatcher[] = [];
 
-  const watcher = fs.watch(dir, (eventType, filename) => {
-    if (eventType !== 'rename' || !filename) return;
+  for (const dir of allDirs) {
+    if (!fs.existsSync(dir)) continue;
 
-    const filePath = path.join(dir, filename);
+    const watcher = fs.watch(dir, (eventType, filename) => {
+      if (eventType !== 'rename' || !filename) return;
 
-    if (seen.has(filePath)) return;
-    if (!fs.existsSync(filePath)) return;
+      const filePath = path.join(dir, filename);
 
-    const service = detectService(filename);
-    if (!service) return;
+      if (seen.has(filePath)) return;
+      if (!fs.existsSync(filePath)) return;
 
-    seen.add(filePath);
-    onFile({ service, filePath });
-  });
+      const service = detectService(filename);
+      if (!service) return;
+
+      seen.add(filePath);
+      onFile({ service, filePath });
+    });
+
+    watchers.push(watcher);
+  }
 
   return () => {
-    watcher.close();
+    for (const watcher of watchers) {
+      watcher.close();
+    }
   };
+}
+
+export function cloudSyncFolder(provider: 'google' | 'onedrive' | 'dropbox'): string | null {
+  const home = os.homedir();
+  if (provider === 'google') {
+    return [
+      path.join(home, 'Google Drive', 'My Drive'),
+      path.join(home, 'Google Drive'),
+      path.join(home, 'Drive'),
+    ].find(p => fs.existsSync(p)) ?? null;
+  }
+  if (provider === 'onedrive') {
+    return [
+      path.join(home, 'OneDrive'),
+    ].find(p => fs.existsSync(p)) ?? null;
+  }
+  if (provider === 'dropbox') {
+    return [
+      path.join(home, 'Dropbox'),
+    ].find(p => fs.existsSync(p)) ?? null;
+  }
+  return null;
 }

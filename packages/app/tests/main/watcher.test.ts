@@ -1,8 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { startDownloadsWatcher } from '../../src/main/watcher';
+import { startDownloadsWatcher, cloudSyncFolder } from '../../src/main/watcher';
 import type { WatchEvent } from '../../src/main/watcher';
 
 function makeTempDir(): string {
@@ -40,7 +40,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'conversations.zip');
@@ -55,7 +55,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'chatgpt-export-2024.zip');
@@ -69,7 +69,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'conversations-20241201.zip');
@@ -83,7 +83,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'takeout-20241201T123456Z-001.zip');
@@ -97,7 +97,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     // Write the file once
@@ -117,7 +117,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'my-document.pdf');
@@ -130,7 +130,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'archive.zip');
@@ -143,7 +143,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), dir);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
 
     // Stop immediately
     stop();
@@ -172,7 +172,7 @@ describe('startDownloadsWatcher', () => {
       tempDirs.push(dir);
       const events: WatchEvent[] = [];
 
-      const stop = startDownloadsWatcher((e) => events.push(e), dir);
+      const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
       cleanupFns.push(stop);
 
       await writeFileAndWait(dir, filename);
@@ -182,5 +182,99 @@ describe('startDownloadsWatcher', () => {
     });
 
     return Promise.all(promises);
+  });
+
+  it('emits for a matching file written to extraDirs[0]', async () => {
+    const mainDir = makeTempDir();
+    const extraDir = makeTempDir();
+    tempDirs.push(mainDir, extraDir);
+    const events: WatchEvent[] = [];
+
+    const stop = startDownloadsWatcher((e) => events.push(e), [mainDir, extraDir]);
+    cleanupFns.push(stop);
+
+    await writeFileAndWait(extraDir, 'conversations.zip');
+
+    expect(events).toHaveLength(1);
+    expect(events[0].service).toBe('chatgpt');
+    expect(events[0].filePath).toBe(path.join(extraDir, 'conversations.zip'));
+  });
+
+  it('deduplication works across dirs — two different files each trigger once', async () => {
+    const dir1 = makeTempDir();
+    const dir2 = makeTempDir();
+    tempDirs.push(dir1, dir2);
+    const events: WatchEvent[] = [];
+
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir1, dir2]);
+    cleanupFns.push(stop);
+
+    await writeFileAndWait(dir1, 'conversations.zip');
+    await writeFileAndWait(dir2, 'chatgpt-export.zip');
+
+    expect(events).toHaveLength(2);
+    expect(events[0].filePath).toBe(path.join(dir1, 'conversations.zip'));
+    expect(events[1].filePath).toBe(path.join(dir2, 'chatgpt-export.zip'));
+  });
+
+  it('skips extra dirs that do not exist', async () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const events: WatchEvent[] = [];
+    const nonExistent = path.join(os.tmpdir(), 'does-not-exist-' + Date.now());
+
+    // Should not throw even though nonExistent doesn't exist
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir, nonExistent]);
+    cleanupFns.push(stop);
+
+    await writeFileAndWait(dir, 'conversations.zip');
+
+    expect(events).toHaveLength(1);
+  });
+});
+
+describe('cloudSyncFolder', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns null for google when none of the candidate paths exist', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+    expect(cloudSyncFolder('google')).toBeNull();
+  });
+
+  it('returns the first existing google path', () => {
+    const home = os.homedir();
+    vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+      return p === path.join(home, 'Google Drive', 'My Drive');
+    });
+    expect(cloudSyncFolder('google')).toBe(path.join(home, 'Google Drive', 'My Drive'));
+  });
+
+  it('returns ~/OneDrive when it exists', () => {
+    const home = os.homedir();
+    vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+      return p === path.join(home, 'OneDrive');
+    });
+    expect(cloudSyncFolder('onedrive')).toBe(path.join(home, 'OneDrive'));
+  });
+
+  it('returns null for onedrive when ~/OneDrive does not exist', () => {
+    vi.spyOn(fs, 'existsSync').mockReturnValue(false);
+    expect(cloudSyncFolder('onedrive')).toBeNull();
+  });
+
+  it('returns ~/Dropbox when it exists', () => {
+    const home = os.homedir();
+    vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+      return p === path.join(home, 'Dropbox');
+    });
+    expect(cloudSyncFolder('dropbox')).toBe(path.join(home, 'Dropbox'));
+  });
+
+  it('returns null for an unknown provider', () => {
+    // TypeScript won't allow calling with an invalid provider, but we test runtime safety
+    // by casting to any
+    expect(cloudSyncFolder('unknown' as never)).toBeNull();
   });
 });

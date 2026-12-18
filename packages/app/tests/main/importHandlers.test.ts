@@ -22,6 +22,7 @@ vi.mock('../../src/main/watcher.js', () => ({
     capturedWatchCallback = cb;
     return mockStopWatcher;
   }),
+  cloudSyncFolder: vi.fn(() => null),
 }));
 
 import { createImportHandlers } from '../../src/main/importHandlers.js';
