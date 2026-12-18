@@ -8,6 +8,8 @@ import yazl from 'yazl';
 import { openExport } from '../src/exportFiles.js';
 
 let dir: string;
+const opened: Awaited<ReturnType<typeof openExport>>[] = [];
+const track = async (p: string) => { const f = await openExport(p); opened.push(f); return f; };
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'export-files-'));
@@ -24,18 +26,21 @@ beforeAll(async () => {
   await pipeline(zip.outputStream, createWriteStream(join(dir, 'sample.zip')));
 });
 
-afterAll(() => rm(dir, { recursive: true, force: true }));
+afterAll(async () => {
+  await Promise.all(opened.map(f => f.close().catch(() => {})));
+  await rm(dir, { recursive: true, force: true });
+});
 
 describe('openExport', () => {
   it('lists nested files in a folder with / separators and reads them', async () => {
-    const files = await openExport(join(dir, 'folder'));
+    const files = await track(join(dir, 'folder'));
     expect(files.root).toBe(join(dir, 'folder'));
     expect([...files.list()].sort()).toEqual(['a/b.json', 'top.json']);
     expect(await files.readText('a/b.json')).toBe('{"b":"héllo 日本"}');
   });
 
   it('lists ZIP entries (no directories) and reads one by path', async () => {
-    const files = await openExport(join(dir, 'sample.zip'));
+    const files = await track(join(dir, 'sample.zip'));
     expect(files.root).toBe(join(dir, 'sample.zip'));
     expect([...files.list()].sort()).toEqual(['a/b.json', 'c.txt']);
     expect(await files.readText('a/b.json')).toBe('{"b":"zip héllo"}');
@@ -44,7 +49,7 @@ describe('openExport', () => {
   });
 
   it('treats a single .json file as a one-entry export', async () => {
-    const files = await openExport(join(dir, 'single.json'));
+    const files = await track(join(dir, 'single.json'));
     expect(files.list()).toEqual(['single.json']);
     expect(await files.readText('single.json')).toBe('[1,2,3]');
   });
@@ -56,13 +61,13 @@ describe('openExport', () => {
 
   it('rejects readText for a path not in the listing, naming it', async () => {
     for (const p of ['folder', 'sample.zip', 'single.json']) {
-      const files = await openExport(join(dir, p));
+      const files = await track(join(dir, p));
       await expect(files.readText('not/there.json')).rejects.toThrow('not/there.json');
     }
   });
 
   it('does not allow reading outside the folder root', async () => {
-    const files = await openExport(join(dir, 'folder'));
+    const files = await track(join(dir, 'folder'));
     await expect(files.readText('../single.json')).rejects.toThrow('../single.json');
   });
 

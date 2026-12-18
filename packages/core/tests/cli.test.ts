@@ -12,7 +12,8 @@ const cli = join(__dirname, '..', 'dist', 'cli.js');
 const fx = (...p: string[]) => join(__dirname, 'fixtures', ...p);
 
 beforeAll(() => {
-  execFileSync('npm', ['run', 'build'], { cwd: root, stdio: 'pipe' });
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  execFileSync(npm, ['run', 'build'], { cwd: root, stdio: 'pipe' });
 }, 120_000);
 
 let tmp: string;
