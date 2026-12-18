@@ -11,7 +11,7 @@ jobs:
         include:
           - os: ubuntu-latest
             args: --linux
-          - os: macos-latest
+          - os: macos-13
             args: --mac
           - os: windows-latest
             args: --win
