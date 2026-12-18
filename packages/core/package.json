@@ -13,13 +13,16 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@azure/msal-node": "^7.2.4",
+    "@google/generative-ai": "^0.24.1",
     "@microsoft/microsoft-graph-client": "^3.1.0",
     "better-sqlite3": "^11.5.0",
     "commander": "^12.1.0",
     "dropbox": "^10.66.0",
     "googleapis": "^191.0.0",
     "html-to-text": "^9.0.5",
+    "openai": "^7.77.0",
     "yauzl": "^3.2.0"
   },
   "devDependencies": {
