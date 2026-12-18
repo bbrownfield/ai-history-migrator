@@ -2,6 +2,12 @@
   "name": "@ai-history-migrator/app",
   "version": "0.1.0",
   "private": true,
+  "description": "Move years of AI chat history between ChatGPT, Claude, and Gemini",
+  "author": {
+    "name": "Benjamin Brownfield",
+    "email": "bbrownfield@marysvillemarine.com"
+  },
+  "homepage": "https://github.com/bbrownfield/ai-history-migrator",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
