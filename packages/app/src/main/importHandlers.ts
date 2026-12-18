@@ -6,6 +6,8 @@
 
 import { startDownloadsWatcher } from './watcher.js';
 import type { WatchEvent } from './watcher.js';
+import { pushArchive } from './cloudSync.js';
+import type { OAuthToken, SyncResult } from '@ai-history-migrator/core';
 
 export interface WebContentsLike {
   send(channel: string, ...args: unknown[]): void;
@@ -13,10 +15,11 @@ export interface WebContentsLike {
 
 export interface ImportProgressData {
   service: string;
-  status: 'received' | 'importing' | 'done' | 'error';
+  status: 'received' | 'importing' | 'done' | 'error' | 'syncing' | 'synced' | 'sync-error';
   filePath?: string;
   counts?: { added: number; updated: number; unchanged: number; skipped: number };
   message?: string;
+  syncResult?: SyncResult;
 }
 
 export interface ImportDeps {
@@ -27,6 +30,7 @@ export interface ImportDeps {
     unchanged: number;
     skipped: number;
   }>;
+  getCloudToken: () => { provider: 'google' | 'onedrive' | 'dropbox'; token: OAuthToken } | null;
 }
 
 export function createImportHandlers(deps: ImportDeps) {
@@ -65,6 +69,33 @@ export function createImportHandlers(deps: ImportDeps) {
           counts,
         };
         wc?.send('import:progress', doneData);
+
+        // Trigger cloud sync if a provider is connected
+        const cloudInfo = deps.getCloudToken();
+        if (cloudInfo) {
+          const syncingData: ImportProgressData = {
+            service: event.service,
+            status: 'syncing',
+          };
+          wc?.send('import:progress', syncingData);
+
+          try {
+            const syncResult = await pushArchive(cloudInfo.provider, cloudInfo.token, archivePath);
+            const syncedData: ImportProgressData = {
+              service: event.service,
+              status: 'synced',
+              syncResult,
+            };
+            wc?.send('import:progress', syncedData);
+          } catch (syncErr) {
+            const syncErrorData: ImportProgressData = {
+              service: event.service,
+              status: 'sync-error',
+              message: syncErr instanceof Error ? syncErr.message : String(syncErr),
+            };
+            wc?.send('import:progress', syncErrorData);
+          }
+        }
       } catch (err) {
         const errorData: ImportProgressData = {
           service: event.service,

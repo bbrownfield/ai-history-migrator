@@ -12,6 +12,8 @@ interface Window {
     buildPackage: (archivePath: string, dest: string) => Promise<{
       outputPath: string;
       checklist: Array<{ id: string; text: string; autoVerified: boolean }>;
+      syncResult?: { uploaded: number; skipped: number; errors: string[] };
+      syncError?: string;
     }>;
     openOutputFolder: (path: string) => Promise<void>;
     platform: string;

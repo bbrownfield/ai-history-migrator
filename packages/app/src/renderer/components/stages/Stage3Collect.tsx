@@ -3,12 +3,19 @@ import { useStore } from '../../state/store'
 import { get } from '../../services/index'
 import type { ImportProgressData } from '../../types'
 
+const PROVIDER_NAMES: Record<string, string> = {
+  google: 'Google Drive',
+  onedrive: 'OneDrive',
+  dropbox: 'Dropbox',
+}
+
 export default function Stage3Collect(): React.JSX.Element {
   const chosenSources = useStore((s) => s.chosenSources)
   const archivePath = useStore((s) => s.archivePath)
   const stageStatus = useStore((s) => s.stageStatuses[3])
   const setStageStatus = useStore((s) => s.setStageStatus)
   const setActiveStage = useStore((s) => s.setActiveStage)
+  const cloudProvider = useStore((s) => s.cloudProvider)
 
   const [progressMap, setProgressMap] = useState<Map<string, ImportProgressData>>(new Map())
 
@@ -48,7 +55,10 @@ export default function Stage3Collect(): React.JSX.Element {
 
   const allDone =
     chosenSources.length > 0 &&
-    chosenSources.every((id) => progressMap.get(id)?.status === 'done')
+    chosenSources.every((id) => {
+      const st = progressMap.get(id)?.status
+      return st === 'done' || st === 'syncing' || st === 'synced' || st === 'sync-error'
+    })
 
   if (isReadOnly) {
     return (
@@ -87,43 +97,67 @@ export default function Stage3Collect(): React.JSX.Element {
           const service = get(serviceId)
           const progress = progressMap.get(serviceId)
           const status = progress?.status ?? 'waiting'
+          const providerName = cloudProvider ? (PROVIDER_NAMES[cloudProvider] ?? cloudProvider) : null
 
           return (
             <div
               key={serviceId}
-              className="flex items-center gap-4 p-4 bg-white border border-gray-200 rounded-lg"
+              className="p-4 bg-white border border-gray-200 rounded-lg"
             >
-              <div className="flex-1">
-                <p className="font-medium text-gray-800">{service?.name ?? serviceId}</p>
+              <div className="flex items-center gap-4">
+                <div className="flex-1">
+                  <p className="font-medium text-gray-800">{service?.name ?? serviceId}</p>
+                </div>
+                <div className="flex-shrink-0">
+                  {status === 'waiting' && (
+                    <span className="text-gray-400 text-sm">Waiting for export…</span>
+                  )}
+                  {status === 'received' && (
+                    <span className="flex items-center gap-2 text-blue-600 text-sm">
+                      <Spinner />
+                      Export received, importing…
+                    </span>
+                  )}
+                  {status === 'importing' && (
+                    <span className="flex items-center gap-2 text-blue-600 text-sm">
+                      <Spinner />
+                      Importing…
+                    </span>
+                  )}
+                  {(status === 'done' || status === 'syncing' || status === 'synced' || status === 'sync-error') && progress?.counts && (
+                    <span className="flex items-center gap-2 text-green-700 text-sm">
+                      <CheckIcon />
+                      Imported: {progress.counts.added} added, {progress.counts.updated} updated
+                    </span>
+                  )}
+                  {status === 'error' && (
+                    <span className="text-red-600 text-sm">
+                      Error: {progress?.message ?? 'Unknown error'}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="flex-shrink-0">
-                {status === 'waiting' && (
-                  <span className="text-gray-400 text-sm">Waiting for export…</span>
-                )}
-                {status === 'received' && (
-                  <span className="flex items-center gap-2 text-blue-600 text-sm">
-                    <Spinner />
-                    Export received, importing…
-                  </span>
-                )}
-                {status === 'importing' && (
-                  <span className="flex items-center gap-2 text-blue-600 text-sm">
-                    <Spinner />
-                    Importing…
-                  </span>
-                )}
-                {status === 'done' && progress?.counts && (
-                  <span className="flex items-center gap-2 text-green-700 text-sm">
-                    <CheckIcon />
-                    Imported: {progress.counts.added} added, {progress.counts.updated} updated
-                  </span>
-                )}
-                {status === 'error' && (
-                  <span className="text-red-600 text-sm">
-                    Error: {progress?.message ?? 'Unknown error'}
-                  </span>
-                )}
-              </div>
+              {cloudProvider && providerName && (status === 'syncing' || status === 'synced' || status === 'sync-error') && (
+                <div className="mt-2 ml-0 text-sm">
+                  {status === 'syncing' && (
+                    <span className="flex items-center gap-2 text-blue-600">
+                      <Spinner />
+                      Syncing to {providerName}…
+                    </span>
+                  )}
+                  {status === 'synced' && progress?.syncResult && (
+                    <span className="flex items-center gap-2 text-green-700">
+                      <CheckIcon />
+                      Synced ({progress.syncResult.uploaded} uploaded, {progress.syncResult.skipped} skipped)
+                    </span>
+                  )}
+                  {status === 'sync-error' && (
+                    <span className="text-red-600">
+                      Sync failed: {progress?.message ?? 'Unknown error'}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )
         })}

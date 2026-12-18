@@ -37,6 +37,14 @@ function createWindow(): void {
 const store = new Store()
 const stateHandlers = createStateHandlers(store as import('./stateHandlers').StateStore)
 
+function getStoredCloudToken(): { provider: 'google' | 'onedrive' | 'dropbox'; token: OAuthToken } | null {
+  for (const provider of ['google', 'onedrive', 'dropbox'] as const) {
+    const token = store.get(`cloud.${provider}.token`, null) as OAuthToken | null
+    if (token) return { provider, token }
+  }
+  return null
+}
+
 const importHandlers = createImportHandlers({
   getWebContents: () => BrowserWindow.getAllWindows()[0]?.webContents,
   importExport: async (filePath: string, archivePath: string) => {
@@ -49,6 +57,7 @@ const importHandlers = createImportHandlers({
       skipped: report.skipped,
     }
   },
+  getCloudToken: getStoredCloudToken,
 })
 
 ipcMain.handle('state:load', () => stateHandlers.load())
@@ -150,7 +159,13 @@ ipcMain.handle('package:build', async (_event, archivePath: string, dest: string
     destination: dest as ServiceId,
     outDir,
   })
-  return {
+
+  const response: {
+    outputPath: string;
+    checklist: { id: string; text: string; autoVerified: boolean }[];
+    syncResult?: { uploaded: number; skipped: number; errors: string[] };
+    syncError?: string;
+  } = {
     outputPath: outDir,
     checklist: manifest.checklist.map((step) => ({
       id: step.id,
@@ -158,6 +173,19 @@ ipcMain.handle('package:build', async (_event, archivePath: string, dest: string
       autoVerified: step.verify !== 'manual',
     })),
   }
+
+  // Trigger cloud sync if a provider is connected
+  const cloudInfo = getStoredCloudToken()
+  if (cloudInfo) {
+    try {
+      const syncResult = await pushArchive(cloudInfo.provider, cloudInfo.token, archivePath)
+      response.syncResult = syncResult
+    } catch (err) {
+      response.syncError = err instanceof Error ? err.message : String(err)
+    }
+  }
+
+  return response
 })
 
 app.whenReady().then(() => {

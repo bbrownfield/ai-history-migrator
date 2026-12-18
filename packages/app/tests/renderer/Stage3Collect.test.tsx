@@ -21,6 +21,8 @@ function resetStore(): void {
     chosenSources: [],
     chosenDest: null,
     archivePath: '/tmp/archive',
+    cloudProvider: null,
+    cloudAccountName: null,
   })
 }
 
@@ -258,5 +260,122 @@ describe('Stage3Collect', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     // Should not start watching when already done
     expect(api.startWatching).not.toHaveBeenCalled()
+  })
+
+  it('sync row not shown when cloudProvider is null', async () => {
+    useStore.setState({ chosenSources: ['chatgpt'], cloudProvider: null })
+
+    let capturedCb: ProgressCallback | null = null
+    const api = makeApi((cb) => {
+      capturedCb = cb
+      return () => {}
+    })
+
+    Object.defineProperty(window, 'api', {
+      value: api,
+      writable: true,
+      configurable: true,
+    })
+
+    render(<Stage3Collect />)
+
+    // Simulate import done then syncing
+    act(() => {
+      capturedCb?.({
+        service: 'chatgpt',
+        status: 'done',
+        counts: { added: 5, updated: 0, unchanged: 0, skipped: 0 },
+      })
+    })
+
+    act(() => {
+      capturedCb?.({ service: 'chatgpt', status: 'syncing' })
+    })
+
+    expect(screen.queryByText(/Syncing to/)).toBeNull()
+  })
+
+  it('sync row appears with spinner when cloudProvider is set and status is syncing', async () => {
+    useStore.setState({ chosenSources: ['chatgpt'], cloudProvider: 'google' })
+
+    let capturedCb: ProgressCallback | null = null
+    const api = makeApi((cb) => {
+      capturedCb = cb
+      return () => {}
+    })
+
+    Object.defineProperty(window, 'api', {
+      value: api,
+      writable: true,
+      configurable: true,
+    })
+
+    render(<Stage3Collect />)
+
+    act(() => {
+      capturedCb?.({
+        service: 'chatgpt',
+        status: 'done',
+        counts: { added: 3, updated: 0, unchanged: 0, skipped: 0 },
+      })
+    })
+
+    act(() => {
+      capturedCb?.({ service: 'chatgpt', status: 'syncing' })
+    })
+
+    expect(screen.getByText('Syncing to Google Drive…')).toBeTruthy()
+  })
+
+  it('sync row updates to Synced when synced event received', async () => {
+    useStore.setState({ chosenSources: ['chatgpt'], cloudProvider: 'google' })
+
+    let capturedCb: ProgressCallback | null = null
+    const api = makeApi((cb) => {
+      capturedCb = cb
+      return () => {}
+    })
+
+    Object.defineProperty(window, 'api', {
+      value: api,
+      writable: true,
+      configurable: true,
+    })
+
+    render(<Stage3Collect />)
+
+    act(() => {
+      capturedCb?.({
+        service: 'chatgpt',
+        status: 'synced',
+        syncResult: { uploaded: 7, skipped: 2, errors: [] },
+      })
+    })
+
+    expect(screen.getByText('Synced (7 uploaded, 2 skipped)')).toBeTruthy()
+  })
+
+  it('sync row shows error message when sync-error event received', async () => {
+    useStore.setState({ chosenSources: ['chatgpt'], cloudProvider: 'google' })
+
+    let capturedCb: ProgressCallback | null = null
+    const api = makeApi((cb) => {
+      capturedCb = cb
+      return () => {}
+    })
+
+    Object.defineProperty(window, 'api', {
+      value: api,
+      writable: true,
+      configurable: true,
+    })
+
+    render(<Stage3Collect />)
+
+    act(() => {
+      capturedCb?.({ service: 'chatgpt', status: 'sync-error', message: 'Token expired' })
+    })
+
+    expect(screen.getByText('Sync failed: Token expired')).toBeTruthy()
   })
 })

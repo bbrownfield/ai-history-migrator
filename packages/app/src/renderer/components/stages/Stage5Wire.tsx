@@ -9,7 +9,19 @@ interface ChecklistItem {
   autoVerified: boolean
 }
 
+interface SyncResult {
+  uploaded: number
+  skipped: number
+  errors: string[]
+}
+
 type BuildStatus = 'idle' | 'building' | 'done' | 'error'
+
+const PROVIDER_NAMES: Record<string, string> = {
+  google: 'Google Drive',
+  onedrive: 'OneDrive',
+  dropbox: 'Dropbox',
+}
 
 export default function Stage5Wire(): React.JSX.Element {
   const archivePath = useStore((s) => s.archivePath)
@@ -19,6 +31,7 @@ export default function Stage5Wire(): React.JSX.Element {
   const setActiveStage = useStore((s) => s.setActiveStage)
   const setStoreChecklist = useStore((s) => s.setChecklist)
   const setStoreOutputPath = useStore((s) => s.setOutputPath)
+  const cloudProvider = useStore((s) => s.cloudProvider)
 
   const isReadOnly = stageStatus === 'done'
 
@@ -27,11 +40,15 @@ export default function Stage5Wire(): React.JSX.Element {
   const [checklist, setChecklist] = useState<ChecklistItem[]>([])
   const [checked, setChecked] = useState<Map<string, boolean>>(new Map())
   const [errorMessage, setErrorMessage] = useState<string>('')
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
+  const [syncError, setSyncError] = useState<string | null>(null)
 
   async function runBuild(): Promise<void> {
     if (!archivePath || !chosenDest) return
     setBuildStatus('building')
     setErrorMessage('')
+    setSyncResult(null)
+    setSyncError(null)
     try {
       const result = await window.api.buildPackage(archivePath, chosenDest)
       setOutputPath(result.outputPath)
@@ -39,6 +56,8 @@ export default function Stage5Wire(): React.JSX.Element {
       setChecked(new Map(result.checklist.map((item) => [item.id, false])))
       setStoreChecklist(result.checklist)
       setStoreOutputPath(result.outputPath)
+      if (result.syncResult) setSyncResult(result.syncResult)
+      if (result.syncError) setSyncError(result.syncError)
       setBuildStatus('done')
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : String(err))
@@ -170,6 +189,18 @@ export default function Stage5Wire(): React.JSX.Element {
                 </div>
               ))}
             </div>
+
+            {syncResult && cloudProvider && (
+              <div className="mb-4 text-sm text-green-700">
+                Archive synced to {PROVIDER_NAMES[cloudProvider] ?? cloudProvider}: {syncResult.uploaded} files uploaded, {syncResult.skipped} skipped.
+              </div>
+            )}
+
+            {syncError && (
+              <div className="mb-4 text-sm text-yellow-700" role="alert">
+                Cloud sync failed: {syncError}. Your local archive is intact.
+              </div>
+            )}
 
             {outputPath && (
               <div className="mb-6">
