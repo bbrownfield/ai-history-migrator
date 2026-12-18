@@ -40,5 +40,9 @@ interface Window {
     verifyCode: (expected: string, response: string) => Promise<{ verified: boolean }>;
     checkCloud: (outputPath: string) => Promise<{ verified: boolean; missing: string[] }>;
     openPath: (filePath: string) => Promise<void>;
+    onUpdateAvailable: (cb: (data: { version: string }) => void) => () => void;
+    onUpdateProgress: (cb: (data: { percent: number }) => void) => () => void;
+    onUpdateReady: (cb: () => void) => () => void;
+    installUpdate: () => Promise<void>;
   };
 }

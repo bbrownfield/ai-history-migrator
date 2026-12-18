@@ -11,9 +11,10 @@ import { importExport as coreImportExport, ArchiveStore, createDrive } from '@ai
 import type { OAuthToken } from '@ai-history-migrator/core'
 import { handlePackageBuild } from './packageBuildHandler.js'
 import { verifyCode, checkCloud } from './verifyHandlers.js'
+import { initUpdater, isUpdateConfigured } from './updater.js'
 import { google } from 'googleapis'
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -33,6 +34,7 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+  return mainWindow
 }
 
 const store = new Store()
@@ -204,8 +206,14 @@ ipcMain.handle('shell:open-path', async (_event, filePath: string) => {
   await shell.openPath(filePath)
 })
 
+ipcMain.handle('update:install', () => {
+  const { autoUpdater } = require('electron-updater')
+  autoUpdater.quitAndInstall()
+})
+
 app.whenReady().then(() => {
-  createWindow()
+  const win = createWindow()
+  if (isUpdateConfigured()) initUpdater(win)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

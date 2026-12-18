@@ -32,4 +32,17 @@ contextBridge.exposeInMainWorld('api', {
   verifyCode: (expected: string, response: string) => ipcRenderer.invoke('verify:code', expected, response),
   checkCloud: (outputPath: string) => ipcRenderer.invoke('verify:check-cloud', outputPath),
   openPath: (filePath: string) => ipcRenderer.invoke('shell:open-path', filePath),
+  onUpdateAvailable: (cb: (data: { version: string }) => void) => {
+    ipcRenderer.on('update:available', (_e, d) => cb(d));
+    return () => ipcRenderer.removeAllListeners('update:available');
+  },
+  onUpdateProgress: (cb: (data: { percent: number }) => void) => {
+    ipcRenderer.on('update:progress', (_e, d) => cb(d));
+    return () => ipcRenderer.removeAllListeners('update:progress');
+  },
+  onUpdateReady: (cb: () => void) => {
+    ipcRenderer.on('update:ready', () => cb());
+    return () => ipcRenderer.removeAllListeners('update:ready');
+  },
+  installUpdate: () => ipcRenderer.invoke('update:install'),
 });

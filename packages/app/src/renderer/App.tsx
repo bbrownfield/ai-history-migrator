@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
 import StagePanel from './components/StagePanel'
 import ApiKeySettings from './components/settings/ApiKeySettings'
+import UpdateBanner from './components/UpdateBanner'
 import { loadPersistedState } from './state/persist'
 import { useStore } from './state/store'
 
@@ -191,6 +192,7 @@ export default function App(): React.JSX.Element {
           <ApiKeySettings />
         </div>
       </div>
+      <UpdateBanner />
     </div>
   )
 }
