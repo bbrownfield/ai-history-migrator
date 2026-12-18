@@ -79,3 +79,75 @@ export async function exchangeGoogleCode(code: string, redirectUri: string): Pro
     expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
   };
 }
+
+export async function exchangeOneDriveCode(code: string, redirectUri: string): Promise<OAuthToken> {
+  const params = new URLSearchParams({
+    code,
+    client_id: process.env['ONEDRIVE_CLIENT_ID'] ?? '',
+    client_secret: process.env['ONEDRIVE_CLIENT_SECRET'] ?? '',
+    redirect_uri: redirectUri,
+    grant_type: 'authorization_code',
+    scope: 'Files.ReadWrite.AppFolder offline_access',
+  });
+
+  const response = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`OneDrive token exchange failed: ${response.status} ${text}`);
+  }
+
+  const data = (await response.json()) as {
+    access_token: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
+  };
+}
+
+export async function exchangeDropboxCode(code: string, redirectUri: string): Promise<OAuthToken> {
+  const params = new URLSearchParams({
+    code,
+    redirect_uri: redirectUri,
+    grant_type: 'authorization_code',
+  });
+
+  const appKey = process.env['DROPBOX_APP_KEY'] ?? '';
+  const appSecret = process.env['DROPBOX_APP_SECRET'] ?? '';
+  const credentials = Buffer.from(`${appKey}:${appSecret}`).toString('base64');
+
+  const response = await fetch('https://api.dropbox.com/oauth2/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${credentials}`,
+    },
+    body: params.toString(),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Dropbox token exchange failed: ${response.status} ${text}`);
+  }
+
+  const data = (await response.json()) as {
+    access_token: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: Date.now() + (data.expires_in ?? 14400) * 1000,
+  };
+}

@@ -6,7 +6,7 @@ import Store from 'electron-store'
 import { createStateHandlers } from './stateHandlers'
 import { handleOpenExternal } from './shellHandlers'
 import { createImportHandlers } from './importHandlers'
-import { startOAuthFlow, exchangeGoogleCode } from './oauth'
+import { startOAuthFlow, exchangeGoogleCode, exchangeOneDriveCode, exchangeDropboxCode } from './oauth'
 import { pushArchive } from './cloudSync'
 import { importExport as coreImportExport, ArchiveStore, writePackage, createDrive } from '@ai-history-migrator/core'
 import type { ServiceId, OAuthToken } from '@ai-history-migrator/core'
@@ -82,26 +82,40 @@ ipcMain.handle('cloud:connect', async (_event, provider: string) => {
   const port = await findFreePort()
   const redirectUri = `http://localhost:${port}/callback`
 
-  const oauth2Client = new google.auth.OAuth2(
-    process.env['GOOGLE_CLIENT_ID'],
-    process.env['GOOGLE_CLIENT_SECRET'],
-    redirectUri,
-  )
+  let authUrl: string
+  let token: OAuthToken
 
-  const authUrl = oauth2Client.generateAuthUrl({
-    scope: [
-      'https://www.googleapis.com/auth/drive.file',
-      'https://www.googleapis.com/auth/userinfo.email',
-    ],
-    access_type: 'offline',
-  })
-
-  const code = await startOAuthFlow(authUrl, port)
-  const token = await exchangeGoogleCode(code, redirectUri)
+  if (provider === 'onedrive') {
+    const clientId = process.env['ONEDRIVE_CLIENT_ID'] ?? ''
+    authUrl = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${encodeURIComponent(clientId)}&scope=${encodeURIComponent('Files.ReadWrite.AppFolder offline_access')}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}`
+    const code = await startOAuthFlow(authUrl, port)
+    token = await exchangeOneDriveCode(code, redirectUri)
+  } else if (provider === 'dropbox') {
+    const appKey = process.env['DROPBOX_APP_KEY'] ?? ''
+    authUrl = `https://www.dropbox.com/oauth2/authorize?client_id=${encodeURIComponent(appKey)}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&token_access_type=offline`
+    const code = await startOAuthFlow(authUrl, port)
+    token = await exchangeDropboxCode(code, redirectUri)
+  } else {
+    // Google (default)
+    const oauth2Client = new google.auth.OAuth2(
+      process.env['GOOGLE_CLIENT_ID'],
+      process.env['GOOGLE_CLIENT_SECRET'],
+      redirectUri,
+    )
+    authUrl = oauth2Client.generateAuthUrl({
+      scope: [
+        'https://www.googleapis.com/auth/drive.file',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ],
+      access_type: 'offline',
+    })
+    const code = await startOAuthFlow(authUrl, port)
+    token = await exchangeGoogleCode(code, redirectUri)
+  }
 
   store.set(`cloud.${provider}.token`, token)
 
-  const drive = createDrive(provider as 'google', token)
+  const drive = createDrive(provider as 'google' | 'onedrive' | 'dropbox', token)
   const accountName = await drive.getAccountName()
   const quota = await drive.getQuota()
 
@@ -120,7 +134,7 @@ ipcMain.handle('cloud:status', (_event, provider: string) => {
 ipcMain.handle('cloud:sync', async (_event, provider: string, archivePath: string) => {
   const token = store.get(`cloud.${provider}.token`, null) as OAuthToken | null
   if (!token) throw new Error(`No token stored for provider ${provider}`)
-  return await pushArchive(provider as 'google', token, archivePath)
+  return await pushArchive(provider as 'google' | 'onedrive' | 'dropbox', token, archivePath)
 })
 
 ipcMain.handle('cloud:disconnect', (_event, provider: string) => {
