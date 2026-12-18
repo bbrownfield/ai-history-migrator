@@ -39,5 +39,5 @@ nsis:
 
 publish:
   provider: github
-  owner: placeholder-owner
+  owner: bbrownfield
   repo: ai-history-migrator
