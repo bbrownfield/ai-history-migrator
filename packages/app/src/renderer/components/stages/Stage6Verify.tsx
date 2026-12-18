@@ -2,7 +2,7 @@ import React from 'react'
 import { useStore } from '../../state/store'
 
 export default function Stage6Verify(): React.JSX.Element {
-  const checklist = useStore((s) => s.checklist)
+  const checklist = useStore((s) => s.verificationSteps)
   const stageStatus = useStore((s) => s.stageStatuses[6])
   const setStageStatus = useStore((s) => s.setStageStatus)
 
@@ -23,7 +23,7 @@ export default function Stage6Verify(): React.JSX.Element {
         <p className="text-green-700 font-medium text-base mb-6">All done!</p>
         <div className="space-y-3">
           {checklist.map((item) =>
-            item.autoVerified ? (
+            item.verify !== 'manual' ? (
               <div key={item.id} className="flex items-start gap-3">
                 <span className="text-xs text-gray-400 italic mt-0.5">Verification coming in Plan 4</span>
                 <span className="text-sm text-gray-500">{item.text}</span>
@@ -44,7 +44,7 @@ export default function Stage6Verify(): React.JSX.Element {
     setStageStatus(6, 'done')
   }
 
-  const manualItems = checklist.filter((item) => !item.autoVerified)
+  const manualItems = checklist.filter((item) => !item.verify !== 'manual')
   const doneEnabled = manualItems.length > 0 || checklist.length > 0
 
   return (
@@ -52,7 +52,7 @@ export default function Stage6Verify(): React.JSX.Element {
       <h2 className="text-xl font-semibold text-gray-900 mb-6">Verify</h2>
       <div className="space-y-3 mb-6">
         {checklist.map((item) =>
-          item.autoVerified ? (
+          item.verify !== 'manual' ? (
             <div key={item.id} className="flex items-start gap-3">
               <span className="text-xs text-gray-400 italic mt-0.5">Verification coming in Plan 4</span>
               <span className="text-sm text-gray-500">{item.text}</span>

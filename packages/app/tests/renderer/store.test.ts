@@ -109,27 +109,51 @@ describe('setActiveStage', () => {
   });
 });
 
-describe('setChecklist', () => {
-  it('sets the checklist', () => {
-    const items = [
-      { id: 'step-1', text: 'Do step 1', autoVerified: false },
-      { id: 'step-2', text: 'Auto step', autoVerified: true },
+describe('setVerificationSteps', () => {
+  it('sets the steps', () => {
+    const steps = [
+      { id: 'step-1', text: 'Do step 1', verify: 'manual' as const, status: 'waiting' as const },
+      { id: 'step-2', text: 'Auto step', verify: 'auto' as const, status: 'waiting' as const },
     ];
-    getState().setChecklist(items);
-    expect(getState().checklist).toEqual(items);
+    getState().setVerificationSteps(steps);
+    expect(getState().verificationSteps).toEqual(steps);
   });
 
-  it('replaces any previous checklist', () => {
-    getState().setChecklist([{ id: 'old', text: 'Old step', autoVerified: false }]);
-    const newItems = [{ id: 'new', text: 'New step', autoVerified: false }];
-    getState().setChecklist(newItems);
-    expect(getState().checklist).toEqual(newItems);
+  it('replaces any previous steps', () => {
+    getState().setVerificationSteps([{ id: 'old', text: 'Old', verify: 'manual' as const, status: 'waiting' as const }]);
+    const newSteps = [{ id: 'new', text: 'New', verify: 'code' as const, status: 'waiting' as const }];
+    getState().setVerificationSteps(newSteps);
+    expect(getState().verificationSteps).toEqual(newSteps);
   });
 
   it('can be set to an empty array', () => {
-    getState().setChecklist([{ id: 'x', text: 'x', autoVerified: false }]);
-    getState().setChecklist([]);
-    expect(getState().checklist).toEqual([]);
+    getState().setVerificationSteps([{ id: 'x', text: 'x', verify: 'manual' as const, status: 'waiting' as const }]);
+    getState().setVerificationSteps([]);
+    expect(getState().verificationSteps).toEqual([]);
+  });
+});
+
+describe('setStepVerified', () => {
+  it('sets a single step to verified', () => {
+    getState().setVerificationSteps([
+      { id: 'a', text: 'A', verify: 'manual' as const, status: 'waiting' as const },
+      { id: 'b', text: 'B', verify: 'code' as const, status: 'waiting' as const },
+    ]);
+    getState().setStepVerified('a');
+    expect(getState().verificationSteps[0]!.status).toBe('verified');
+    expect(getState().verificationSteps[1]!.status).toBe('waiting');
+  });
+});
+
+describe('resetStep', () => {
+  it('resets a verified step back to waiting', () => {
+    getState().setVerificationSteps([
+      { id: 'a', text: 'A', verify: 'code' as const, status: 'waiting' as const },
+    ]);
+    getState().setStepVerified('a');
+    expect(getState().verificationSteps[0]!.status).toBe('verified');
+    getState().resetStep('a');
+    expect(getState().verificationSteps[0]!.status).toBe('waiting');
   });
 });
 
@@ -146,11 +170,11 @@ describe('setOutputPath', () => {
   });
 });
 
-describe('resetDashboard clears checklist and outputPath', () => {
-  it('resets checklist to empty array', () => {
-    getState().setChecklist([{ id: 'step-1', text: 'Do step 1', autoVerified: false }]);
+describe('resetDashboard clears verificationSteps and outputPath', () => {
+  it('resets verificationSteps to empty array', () => {
+    getState().setVerificationSteps([{ id: 'step-1', text: 'Do step 1', verify: 'manual' as const, status: 'waiting' as const }]);
     getState().resetDashboard();
-    expect(getState().checklist).toEqual([]);
+    expect(getState().verificationSteps).toEqual([]);
   });
 
   it('resets outputPath to null', () => {

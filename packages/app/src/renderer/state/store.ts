@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { RunState, StageStatus, ChecklistItem } from './types';
+import type { RunState, StageStatus, VerificationStep } from './types';
 
 const initialState: RunState = {
   stageStatuses: {
@@ -14,7 +14,7 @@ const initialState: RunState = {
   chosenSources: [],
   chosenDest: null,
   archivePath: null,
-  checklist: [],
+  verificationSteps: [],
   outputPath: null,
   cloudProvider: null,
   cloudAccountName: null,
@@ -26,7 +26,9 @@ interface StoreActions {
   setChosenSources: (ids: string[]) => void;
   setChosenDest: (id: string | null) => void;
   setArchivePath: (path: string | null) => void;
-  setChecklist: (items: ChecklistItem[]) => void;
+  setVerificationSteps: (steps: VerificationStep[]) => void;
+  setStepVerified: (id: string) => void;
+  resetStep: (id: string) => void;
   setOutputPath: (path: string | null) => void;
   setCloudProvider: (p: 'google' | 'onedrive' | 'dropbox' | null) => void;
   setCloudAccountName: (name: string | null) => void;
@@ -49,7 +51,21 @@ export const useStore = create<RunState & StoreActions>((set) => ({
 
   setArchivePath: (path) => set({ archivePath: path }),
 
-  setChecklist: (items) => set({ checklist: items }),
+  setVerificationSteps: (steps) => set({ verificationSteps: steps }),
+
+  setStepVerified: (id) =>
+    set((state) => ({
+      verificationSteps: state.verificationSteps.map((s) =>
+        s.id === id ? { ...s, status: 'verified' as const } : s,
+      ),
+    })),
+
+  resetStep: (id) =>
+    set((state) => ({
+      verificationSteps: state.verificationSteps.map((s) =>
+        s.id === id ? { ...s, status: 'waiting' as const } : s,
+      ),
+    })),
 
   setOutputPath: (path) => set({ outputPath: path }),
 

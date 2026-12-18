@@ -5,8 +5,8 @@ import Stage5Wire from '../../src/renderer/components/stages/Stage5Wire'
 import { useStore } from '../../src/renderer/state/store'
 
 const CHECKLIST = [
-  { id: 'create-space', text: 'Create a new Project in Claude.', autoVerified: false },
-  { id: 'upload-files', text: 'Upload the files to the Project.', autoVerified: false },
+  { id: 'create-space', text: 'Create a new Project in Claude.', verify: 'manual' as const, status: 'waiting' as const },
+  { id: 'upload-files', text: 'Upload the files to the Project.', verify: 'manual' as const, status: 'waiting' as const },
 ]
 
 const DEFAULT_RESULT = {

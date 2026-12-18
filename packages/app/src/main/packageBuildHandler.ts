@@ -20,9 +20,18 @@ export interface PackageBuildDeps {
   pushArchiveFn?: typeof pushArchive;
 }
 
+export interface VerificationStepResult {
+  id: string;
+  text: string;
+  verify: 'auto' | 'code' | 'manual';
+  expectedCode?: string;
+  archiveId?: string;
+  status: 'waiting';
+}
+
 export interface PackageBuildResult {
   outputPath: string;
-  checklist: { id: string; text: string; autoVerified: boolean }[];
+  checklist: VerificationStepResult[];
   syncResult?: { uploaded: number; skipped: number; errors: string[] };
   syncError?: string;
   summaryWarning?: string;
@@ -92,7 +101,10 @@ export async function handlePackageBuild(
   result.checklist = manifest.checklist.map((step) => ({
     id: step.id,
     text: step.text,
-    autoVerified: step.verify !== 'manual',
+    verify: step.verify,
+    ...(step.expectedCode !== undefined ? { expectedCode: step.expectedCode } : {}),
+    ...(step.archiveId !== undefined ? { archiveId: step.archiveId } : {}),
+    status: 'waiting' as const,
   }))
 
   // Trigger cloud sync if a provider is connected

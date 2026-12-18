@@ -29,4 +29,7 @@ contextBridge.exposeInMainWorld('api', {
   setApiKey: (provider: string, key: string) => ipcRenderer.invoke('settings:set', provider, key),
   clearApiKey: (provider: string) => ipcRenderer.invoke('settings:clear', provider),
   setConsent: (provider: string, consented: boolean) => ipcRenderer.invoke('settings:consent', provider, consented),
+  verifyCode: (expected: string, response: string) => ipcRenderer.invoke('verify:code', expected, response),
+  checkCloud: (outputPath: string) => ipcRenderer.invoke('verify:check-cloud', outputPath),
+  openPath: (filePath: string) => ipcRenderer.invoke('shell:open-path', filePath),
 });

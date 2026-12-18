@@ -13,7 +13,14 @@ interface Window {
     openDirectory: () => Promise<string | null>;
     buildPackage: (archivePath: string, dest: string) => Promise<{
       outputPath: string;
-      checklist: Array<{ id: string; text: string; autoVerified: boolean }>;
+      checklist: Array<{
+        id: string;
+        text: string;
+        verify: 'auto' | 'code' | 'manual';
+        expectedCode?: string;
+        archiveId?: string;
+        status: 'waiting';
+      }>;
       syncResult?: { uploaded: number; skipped: number; errors: string[] };
       syncError?: string;
       summaryWarning?: string;
@@ -30,5 +37,8 @@ interface Window {
     setApiKey: (provider: string, key: string) => Promise<void>;
     clearApiKey: (provider: string) => Promise<void>;
     setConsent: (provider: string, consented: boolean) => Promise<void>;
+    verifyCode: (expected: string, response: string) => Promise<{ verified: boolean }>;
+    checkCloud: (outputPath: string) => Promise<{ verified: boolean; missing: string[] }>;
+    openPath: (filePath: string) => Promise<void>;
   };
 }

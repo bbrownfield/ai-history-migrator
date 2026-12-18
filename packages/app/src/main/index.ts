@@ -10,6 +10,7 @@ import { pushArchive } from './cloudSync'
 import { importExport as coreImportExport, ArchiveStore, createDrive } from '@ai-history-migrator/core'
 import type { OAuthToken } from '@ai-history-migrator/core'
 import { handlePackageBuild } from './packageBuildHandler.js'
+import { verifyCode, checkCloud } from './verifyHandlers.js'
 import { google } from 'googleapis'
 
 function createWindow(): void {
@@ -189,6 +190,18 @@ ipcMain.handle('package:build', async (_event, archivePath: string, dest: string
     getAiConsent: (p) => (store.get(`ai.${p}.consented`) as boolean | undefined) ?? false,
     getCloudToken: getStoredCloudToken,
   })
+})
+
+ipcMain.handle('verify:code', (_event, expected: string, response: string) => {
+  return verifyCode(expected, response)
+})
+
+ipcMain.handle('verify:check-cloud', (_event, outputPath: string) => {
+  return checkCloud(outputPath, getStoredCloudToken())
+})
+
+ipcMain.handle('shell:open-path', async (_event, filePath: string) => {
+  await shell.openPath(filePath)
 })
 
 app.whenReady().then(() => {

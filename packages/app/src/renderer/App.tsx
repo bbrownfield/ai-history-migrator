@@ -39,9 +39,9 @@ export default function App(): React.JSX.Element {
   async function handleStartOver(): Promise<void> {
     resetDashboard()
     // Persist the reset state
-    const { stageStatuses, activeStage: a, chosenSources, chosenDest, archivePath, checklist, outputPath } =
+    const { stageStatuses, activeStage: a, chosenSources, chosenDest, archivePath, verificationSteps, outputPath } =
       useStore.getState()
-    await window.api.saveState({ stageStatuses, activeStage: a, chosenSources, chosenDest, archivePath, checklist, outputPath })
+    await window.api.saveState({ stageStatuses, activeStage: a, chosenSources, chosenDest, archivePath, verificationSteps, outputPath })
     setShowWelcome(false)
   }
 

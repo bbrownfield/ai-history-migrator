@@ -19,7 +19,7 @@ afterEach(async () => {
     chosenSources: [],
     chosenDest: null,
     archivePath: null,
-    checklist: [],
+    verificationSteps: [],
     outputPath: null,
   })
 })
@@ -47,7 +47,7 @@ const stateAtStage3 = {
   chosenSources: ['chatgpt'],
   chosenDest: 'claude',
   archivePath: null,
-  checklist: [],
+  verificationSteps: [],
   outputPath: null,
 }
 

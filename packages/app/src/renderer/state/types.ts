@@ -1,9 +1,12 @@
 export type StageStatus = 'waiting' | 'in-progress' | 'done' | 'verified';
 
-export interface ChecklistItem {
+export interface VerificationStep {
   id: string;
   text: string;
-  autoVerified: boolean;
+  verify: 'auto' | 'code' | 'manual';
+  expectedCode?: string;
+  archiveId?: string;
+  status: 'waiting' | 'verified';
 }
 
 export interface RunState {
@@ -12,7 +15,7 @@ export interface RunState {
   chosenSources: string[];   // service IDs
   chosenDest: string | null;
   archivePath: string | null;
-  checklist: ChecklistItem[];
+  verificationSteps: VerificationStep[];
   outputPath: string | null;
   cloudProvider: 'google' | 'onedrive' | 'dropbox' | null;
   cloudAccountName: string | null;

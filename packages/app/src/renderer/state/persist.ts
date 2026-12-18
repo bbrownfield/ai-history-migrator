@@ -1,5 +1,5 @@
 import { useStore } from './store';
-import type { RunState } from './types';
+import type { RunState, VerificationStep } from './types';
 
 /**
  * Loads persisted state from the main process via IPC and hydrates the store.
@@ -8,12 +8,17 @@ import type { RunState } from './types';
 export async function loadPersistedState(): Promise<void> {
   const persisted = await window.api.loadState();
   if (persisted != null) {
-    const state = persisted as RunState;
+    const state = persisted as RunState & { checklist?: unknown };
     const store = useStore.getState();
     store.setActiveStage(state.activeStage);
     store.setChosenSources(state.chosenSources);
     store.setChosenDest(state.chosenDest);
     store.setArchivePath(state.archivePath);
+    if (state.outputPath != null) store.setOutputPath(state.outputPath);
+    // Migrate: old persisted state used `checklist`; new state uses `verificationSteps`
+    if (Array.isArray(state.verificationSteps)) {
+      store.setVerificationSteps(state.verificationSteps as VerificationStep[]);
+    }
     // Restore all stage statuses
     for (const key of [1, 2, 3, 4, 5, 6] as const) {
       store.setStageStatus(key, state.stageStatuses[key]);
@@ -33,6 +38,10 @@ export function subscribeToStore(): () => void {
       chosenSources: state.chosenSources,
       chosenDest: state.chosenDest,
       archivePath: state.archivePath,
+      verificationSteps: state.verificationSteps,
+      outputPath: state.outputPath,
+      cloudProvider: state.cloudProvider,
+      cloudAccountName: state.cloudAccountName,
     };
     window.api.saveState(runState).catch(() => {
       // Best-effort persistence — ignore transient IPC errors

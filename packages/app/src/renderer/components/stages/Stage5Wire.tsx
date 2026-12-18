@@ -3,11 +3,7 @@ import { useStore } from '../../state/store'
 import YourTurnCard from '../shared/YourTurnCard'
 import ActionButton from '../shared/ActionButton'
 
-interface ChecklistItem {
-  id: string
-  text: string
-  autoVerified: boolean
-}
+import type { VerificationStep } from '../../state/types'
 
 interface SyncResult {
   uploaded: number
@@ -29,7 +25,7 @@ export default function Stage5Wire(): React.JSX.Element {
   const stageStatus = useStore((s) => s.stageStatuses[5])
   const setStageStatus = useStore((s) => s.setStageStatus)
   const setActiveStage = useStore((s) => s.setActiveStage)
-  const setStoreChecklist = useStore((s) => s.setChecklist)
+  const setVerificationSteps = useStore((s) => s.setVerificationSteps)
   const setStoreOutputPath = useStore((s) => s.setOutputPath)
   const cloudProvider = useStore((s) => s.cloudProvider)
 
@@ -37,7 +33,7 @@ export default function Stage5Wire(): React.JSX.Element {
 
   const [buildStatus, setBuildStatus] = useState<BuildStatus>('idle')
   const [outputPath, setOutputPath] = useState<string | null>(null)
-  const [checklist, setChecklist] = useState<ChecklistItem[]>([])
+  const [checklist, setChecklist] = useState<VerificationStep[]>([])
   const [checked, setChecked] = useState<Map<string, boolean>>(new Map())
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
@@ -54,7 +50,7 @@ export default function Stage5Wire(): React.JSX.Element {
       setOutputPath(result.outputPath)
       setChecklist(result.checklist)
       setChecked(new Map(result.checklist.map((item) => [item.id, false])))
-      setStoreChecklist(result.checklist)
+      setVerificationSteps(result.checklist)
       setStoreOutputPath(result.outputPath)
       if (result.syncResult) setSyncResult(result.syncResult)
       if (result.syncError) setSyncError(result.syncError)
