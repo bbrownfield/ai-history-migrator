@@ -16,6 +16,8 @@ const initialState: RunState = {
   archivePath: null,
   checklist: [],
   outputPath: null,
+  cloudProvider: null,
+  cloudAccountName: null,
 };
 
 interface StoreActions {
@@ -26,6 +28,8 @@ interface StoreActions {
   setArchivePath: (path: string | null) => void;
   setChecklist: (items: ChecklistItem[]) => void;
   setOutputPath: (path: string | null) => void;
+  setCloudProvider: (p: 'google' | 'onedrive' | 'dropbox' | null) => void;
+  setCloudAccountName: (name: string | null) => void;
   resetDashboard: () => void;
 }
 
@@ -48,6 +52,10 @@ export const useStore = create<RunState & StoreActions>((set) => ({
   setChecklist: (items) => set({ checklist: items }),
 
   setOutputPath: (path) => set({ outputPath: path }),
+
+  setCloudProvider: (p) => set({ cloudProvider: p }),
+
+  setCloudAccountName: (name) => set({ cloudAccountName: name }),
 
   resetDashboard: () => set({ ...initialState }),
 }));

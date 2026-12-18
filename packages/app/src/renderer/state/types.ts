@@ -14,4 +14,6 @@ export interface RunState {
   archivePath: string | null;
   checklist: ChecklistItem[];
   outputPath: string | null;
+  cloudProvider: 'google' | 'onedrive' | 'dropbox' | null;
+  cloudAccountName: string | null;
 }

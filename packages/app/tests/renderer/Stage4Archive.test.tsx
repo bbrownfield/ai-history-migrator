@@ -59,22 +59,16 @@ describe('Stage4Archive', () => {
     expect(screen.getByText('Both')).toBeTruthy()
   })
 
-  it('Cloud drive and Both cards are disabled (aria-disabled)', () => {
+  it('All three cards are selectable (no aria-disabled)', () => {
     setupApi()
     render(<Stage4Archive />)
 
     const cards = screen.getAllByRole('radio')
     expect(cards).toHaveLength(3)
 
-    const cloudCard = cards.find(
-      (c) => c.textContent?.includes('Cloud drive')
-    )
-    const bothCard = cards.find(
-      (c) => c.textContent?.includes('Both') && !c.textContent?.includes('Cloud drive')
-    )
-
-    expect(cloudCard?.getAttribute('aria-disabled')).toBe('true')
-    expect(bothCard?.getAttribute('aria-disabled')).toBe('true')
+    for (const card of cards) {
+      expect(card.getAttribute('aria-disabled')).not.toBe('true')
+    }
   })
 
   it('"This computer only" can be selected (clicking selects it)', () => {
