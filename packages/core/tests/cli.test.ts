@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,8 +12,7 @@ const cli = join(__dirname, '..', 'dist', 'cli.js');
 const fx = (...p: string[]) => join(__dirname, 'fixtures', ...p);
 
 beforeAll(() => {
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  execFileSync(npm, ['run', 'build'], { cwd: root, stdio: 'pipe' });
+  execSync('npm run build', { cwd: root, stdio: 'pipe' });
 }, 120_000);
 
 let tmp: string;
