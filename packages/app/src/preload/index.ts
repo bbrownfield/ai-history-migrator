@@ -25,4 +25,8 @@ contextBridge.exposeInMainWorld('api', {
   cloudSync: (provider: string, archivePath: string) =>
     ipcRenderer.invoke('cloud:sync', provider, archivePath),
   disconnectCloud: (provider: string) => ipcRenderer.invoke('cloud:disconnect', provider),
+  getApiKeySettings: () => ipcRenderer.invoke('settings:get'),
+  setApiKey: (provider: string, key: string) => ipcRenderer.invoke('settings:set', provider, key),
+  clearApiKey: (provider: string) => ipcRenderer.invoke('settings:clear', provider),
+  setConsent: (provider: string, consented: boolean) => ipcRenderer.invoke('settings:consent', provider, consented),
 });

@@ -151,6 +151,38 @@ ipcMain.handle('cloud:disconnect', (_event, provider: string) => {
   store.delete(`cloud.${provider}.account`)
 })
 
+// --- AI summary API key settings ---
+
+const AI_PROVIDERS = ['anthropic', 'openai', 'google'] as const
+type AiProvider = typeof AI_PROVIDERS[number]
+
+ipcMain.handle('settings:get', () => {
+  const result: Record<string, { keySet: boolean; lastFour: string | null; consented: boolean }> = {}
+  for (const provider of AI_PROVIDERS) {
+    const key = store.get(`ai.${provider}.key`, null) as string | null
+    const consented = store.get(`ai.${provider}.consented`, false) as boolean
+    result[provider] = {
+      keySet: key !== null && key.length > 0,
+      lastFour: key !== null && key.length > 0 ? key.slice(-4) : null,
+      consented,
+    }
+  }
+  return result
+})
+
+ipcMain.handle('settings:set', (_event, provider: string, key: string) => {
+  store.set(`ai.${provider}.key`, key)
+})
+
+ipcMain.handle('settings:clear', (_event, provider: string) => {
+  store.delete(`ai.${provider}.key`)
+  store.delete(`ai.${provider}.consented`)
+})
+
+ipcMain.handle('settings:consent', (_event, provider: string, consented: boolean) => {
+  store.set(`ai.${provider}.consented`, consented)
+})
+
 ipcMain.handle('package:build', async (_event, archivePath: string, dest: string) => {
   const outDir = join(archivePath, 'packages', dest)
   mkdirSync(outDir, { recursive: true })

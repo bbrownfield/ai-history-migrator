@@ -1,5 +1,7 @@
 import type { ImportProgressData } from './types';
 
+type ApiKeyStatus = { keySet: boolean; lastFour: string | null; consented: boolean };
+
 interface Window {
   api: {
     loadState: () => Promise<unknown>;
@@ -23,5 +25,9 @@ interface Window {
     cloudStatus: (provider: string) => Promise<{ token: unknown; account: string | null } | null>;
     cloudSync: (provider: string, archivePath: string) => Promise<{ uploaded: number; skipped: number; errors: string[] }>;
     disconnectCloud: (provider: string) => Promise<void>;
+    getApiKeySettings: () => Promise<Record<string, ApiKeyStatus>>;
+    setApiKey: (provider: string, key: string) => Promise<void>;
+    clearApiKey: (provider: string) => Promise<void>;
+    setConsent: (provider: string, consented: boolean) => Promise<void>;
   };
 }
