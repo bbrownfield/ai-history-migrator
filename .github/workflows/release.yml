@@ -11,10 +11,11 @@ jobs:
         include:
           - os: ubuntu-latest
             args: --linux
-          - os: macos-15
-            args: --mac
           - os: windows-latest
             args: --win
+          # macOS re-add when GitHub ARM64 runner capacity normalises:
+          # - os: macos-latest
+          #   args: --mac
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
