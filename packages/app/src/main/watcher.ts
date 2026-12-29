@@ -31,28 +31,36 @@ function detectService(filename: string): string | null {
 export function startDownloadsWatcher(
   onFile: (event: WatchEvent) => void,
   extraDirs?: string[],
+  downloadsDir?: string,
 ): () => void {
-  const downloadsDir = path.join(os.homedir(), 'Downloads');
-  const allDirs = [downloadsDir, ...(extraDirs ?? [])];
+  const resolvedDownloadsDir = downloadsDir ?? path.join(os.homedir(), 'Downloads');
+  const allDirs = [resolvedDownloadsDir, ...(extraDirs ?? [])];
   const seen = new Set<string>();
   const watchers: fs.FSWatcher[] = [];
+
+  function tryEmit(dir: string, filename: string): void {
+    const filePath = path.join(dir, filename);
+    if (seen.has(filePath)) return;
+    if (!fs.existsSync(filePath)) return;
+    const service = detectService(filename);
+    if (!service) return;
+    seen.add(filePath);
+    onFile({ service, filePath });
+  }
 
   for (const dir of allDirs) {
     if (!fs.existsSync(dir)) continue;
 
+    // Emit for files already present before watching starts.
+    try {
+      for (const filename of fs.readdirSync(dir)) {
+        tryEmit(dir, filename);
+      }
+    } catch { /* ignore read errors on the dir */ }
+
     const watcher = fs.watch(dir, (eventType, filename) => {
       if (eventType !== 'rename' || !filename) return;
-
-      const filePath = path.join(dir, filename);
-
-      if (seen.has(filePath)) return;
-      if (!fs.existsSync(filePath)) return;
-
-      const service = detectService(filename);
-      if (!service) return;
-
-      seen.add(filePath);
-      onFile({ service, filePath });
+      tryEmit(dir, filename);
     });
 
     watchers.push(watcher);

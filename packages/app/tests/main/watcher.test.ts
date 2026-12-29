@@ -20,6 +20,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Pass a non-existent path as downloadsDir so tests are not affected by the
+// real ~/Downloads folder (which may already contain matching export zips).
+const FAKE_DOWNLOADS = path.join(os.tmpdir(), 'watcher-test-no-downloads-dir');
+
 describe('startDownloadsWatcher', () => {
   const cleanupFns: Array<() => void> = [];
   const tempDirs: string[] = [];
@@ -40,7 +44,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'conversations.zip');
@@ -55,7 +59,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'chatgpt-export-2024.zip');
@@ -69,7 +73,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'conversations-20241201.zip');
@@ -83,7 +87,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'takeout-20241201T123456Z-001.zip');
@@ -97,7 +101,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     // Write the file once
@@ -117,7 +121,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'my-document.pdf');
@@ -130,7 +134,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'archive.zip');
@@ -143,7 +147,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
 
     // Stop immediately
     stop();
@@ -172,7 +176,7 @@ describe('startDownloadsWatcher', () => {
       tempDirs.push(dir);
       const events: WatchEvent[] = [];
 
-      const stop = startDownloadsWatcher((e) => events.push(e), [dir]);
+      const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
       cleanupFns.push(stop);
 
       await writeFileAndWait(dir, filename);
@@ -190,7 +194,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(mainDir, extraDir);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [mainDir, extraDir]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [mainDir, extraDir], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(extraDir, 'conversations.zip');
@@ -206,7 +210,7 @@ describe('startDownloadsWatcher', () => {
     tempDirs.push(dir1, dir2);
     const events: WatchEvent[] = [];
 
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir1, dir2]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir1, dir2], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir1, 'conversations.zip');
@@ -217,6 +221,39 @@ describe('startDownloadsWatcher', () => {
     expect(events[1].filePath).toBe(path.join(dir2, 'chatgpt-export.zip'));
   });
 
+  it('emits for a matching file that already existed when the watcher starts', async () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const events: WatchEvent[] = [];
+
+    // Write the file BEFORE starting the watcher
+    fs.writeFileSync(path.join(dir, 'takeout-20241201T000000Z-001.zip'), 'data');
+
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
+    cleanupFns.push(stop);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].service).toBe('gemini');
+    expect(events[0].filePath).toBe(path.join(dir, 'takeout-20241201T000000Z-001.zip'));
+  });
+
+  it('does not re-emit a pre-existing file when it is later renamed again', async () => {
+    const dir = makeTempDir();
+    tempDirs.push(dir);
+    const events: WatchEvent[] = [];
+
+    fs.writeFileSync(path.join(dir, 'conversations.zip'), 'v1');
+
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir], FAKE_DOWNLOADS);
+    cleanupFns.push(stop);
+
+    // Overwrite — triggers another rename event
+    fs.writeFileSync(path.join(dir, 'conversations.zip'), 'v2');
+    await sleep(200);
+
+    expect(events).toHaveLength(1);
+  });
+
   it('skips extra dirs that do not exist', async () => {
     const dir = makeTempDir();
     tempDirs.push(dir);
@@ -224,7 +261,7 @@ describe('startDownloadsWatcher', () => {
     const nonExistent = path.join(os.tmpdir(), 'does-not-exist-' + Date.now());
 
     // Should not throw even though nonExistent doesn't exist
-    const stop = startDownloadsWatcher((e) => events.push(e), [dir, nonExistent]);
+    const stop = startDownloadsWatcher((e) => events.push(e), [dir, nonExistent], FAKE_DOWNLOADS);
     cleanupFns.push(stop);
 
     await writeFileAndWait(dir, 'conversations.zip');
