@@ -1,7 +1,35 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import yauzl from 'yauzl';
 import type { ExportFiles } from './types.js';
+
+// Magic bytes for Microsoft Intune MAM-encrypted files (.MSMAMARPCRYPT).
+// Corporate-managed browsers silently wrap downloads in this container before
+// saving to disk, so the file never contains the original export content.
+const MSMAMARPCRYPT = Buffer.from([
+  0x00, 0x4d, 0x53, 0x4d, 0x41, 0x4d, 0x41, 0x52, 0x50, 0x43, 0x52, 0x59, 0x50, 0x54,
+]);
+
+async function checkForKnownBadFormats(root: string, isFile: boolean): Promise<void> {
+  if (!isFile) return;
+  let fh;
+  try {
+    fh = await open(root, 'r');
+    const buf = Buffer.alloc(MSMAMARPCRYPT.length);
+    const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+    if (bytesRead === buf.length && buf.equals(MSMAMARPCRYPT)) {
+      throw new Error(
+        'This file is protected by Microsoft Intune (MAM) enterprise security software. ' +
+        'Your organisation\'s browser policy wrapped the download before saving it to disk — ' +
+        'the file no longer contains your Claude export. ' +
+        'To fix this: download the export again from a personal device or a browser profile ' +
+        'that is not managed by your organisation, then copy the resulting file here.',
+      );
+    }
+  } finally {
+    await fh?.close();
+  }
+}
 
 /**
  * Open an export given as a ZIP, a folder, or a single JSON file.
@@ -15,6 +43,7 @@ export async function openExport(path: string): Promise<ExportFiles> {
   } catch {
     throw new Error(`Export not found: ${path}`);
   }
+  await checkForKnownBadFormats(root, info.isFile());
   if (info.isDirectory()) return openFolder(root);
   if (root.toLowerCase().endsWith('.zip')) return openZip(root);
   return openSingleFile(root);

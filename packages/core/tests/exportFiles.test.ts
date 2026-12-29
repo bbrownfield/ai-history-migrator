@@ -59,6 +59,15 @@ describe('openExport', () => {
     await expect(openExport(missing)).rejects.toThrow(missing);
   });
 
+  it('rejects MSMAMARPCRYPT files with a clear Intune message', async () => {
+    const magic = Buffer.from([
+      0x00, 0x4d, 0x53, 0x4d, 0x41, 0x4d, 0x41, 0x52, 0x50, 0x43, 0x52, 0x59, 0x50, 0x54,
+    ]);
+    const msmaFile = join(dir, 'manifest-fake.json');
+    await writeFile(msmaFile, Buffer.concat([magic, Buffer.alloc(32)]));
+    await expect(openExport(msmaFile)).rejects.toThrow('Microsoft Intune');
+  });
+
   it('rejects readText for a path not in the listing, naming it', async () => {
     for (const p of ['folder', 'sample.zip', 'single.json']) {
       const files = await track(join(dir, p));
