@@ -6,6 +6,8 @@ import ActionButton from '../shared/ActionButton'
 
 export default function Stage2Export(): React.JSX.Element {
   const chosenSources = useStore((s) => s.chosenSources)
+  const setStageStatus = useStore((s) => s.setStageStatus)
+  const setActiveStage = useStore((s) => s.setActiveStage)
   // Local state: set of service IDs whose export button has been clicked
   const [waiting, setWaiting] = useState<Set<string>>(new Set())
 
@@ -25,6 +27,13 @@ export default function Stage2Export(): React.JSX.Element {
       return next
     })
   }
+
+  function handleContinue(): void {
+    setStageStatus(2, 'done')
+    setActiveStage(3)
+  }
+
+  const allRequested = chosenSources.every((id) => waiting.has(id))
 
   return (
     <div className="flex-1 p-8">
@@ -70,7 +79,7 @@ export default function Stage2Export(): React.JSX.Element {
                           d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                         />
                       </svg>
-                      <span>Waiting for export…</span>
+                      <span>Export requested</span>
                     </div>
                   ) : (
                     <ActionButton
@@ -86,6 +95,20 @@ export default function Stage2Export(): React.JSX.Element {
           })}
         </div>
       </YourTurnCard>
+
+      <div className="mt-6">
+        <button
+          type="button"
+          onClick={handleContinue}
+          disabled={!allRequested}
+          className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Continue
+        </button>
+        {!allRequested && (
+          <p className="mt-2 text-xs text-gray-500">Open each service's export page first.</p>
+        )}
+      </div>
     </div>
   )
 }

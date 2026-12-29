@@ -1,6 +1,6 @@
 {
   "name": "@ai-history-migrator/app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Move years of AI chat history between ChatGPT, Claude, and Gemini",
   "author": {
