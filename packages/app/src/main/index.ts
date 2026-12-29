@@ -50,9 +50,9 @@ function getStoredCloudToken(): { provider: 'google' | 'onedrive' | 'dropbox'; t
 
 const importHandlers = createImportHandlers({
   getWebContents: () => BrowserWindow.getAllWindows()[0]?.webContents,
-  importExport: async (filePath: string, archivePath: string) => {
+  importExport: async (filePath: string, archivePath: string, onDownloadProgress?) => {
     const archiveStore = new ArchiveStore(archivePath)
-    const report = await coreImportExport(filePath, archiveStore)
+    const report = await coreImportExport(filePath, archiveStore, undefined, undefined, onDownloadProgress)
     return {
       added: report.added,
       updated: report.updated,
@@ -204,6 +204,28 @@ ipcMain.handle('verify:check-cloud', (_event, outputPath: string) => {
 
 ipcMain.handle('shell:open-path', async (_event, filePath: string) => {
   await shell.openPath(filePath)
+})
+
+ipcMain.handle('app:defaultArchivePath', async () => {
+  const { mkdir } = await import('node:fs/promises')
+  const p = join(app.getPath('documents'), 'AI History Archive')
+  await mkdir(p, { recursive: true })
+  return p
+})
+
+ipcMain.handle('dialog:open-file', async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ['openFile'],
+    filters: [
+      { name: 'Exports', extensions: ['zip', 'json'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+  })
+  return result.canceled ? null : result.filePaths[0] ?? null
+})
+
+ipcMain.handle('import:file', (_event, filePath: string, service: string, archivePath: string) => {
+  return importHandlers.handleImportFile(filePath, service, archivePath)
 })
 
 ipcMain.handle('update:install', () => {

@@ -48,6 +48,12 @@ export default function Stage3Collect(): React.JSX.Element {
     }
   }, [archivePath, chosenSources, isReadOnly])
 
+  async function handleBrowse(serviceId: string): Promise<void> {
+    const filePath = await window.api.openFile()
+    if (!filePath || !archivePath) return
+    await window.api.importFile(filePath, serviceId, archivePath)
+  }
+
   function handleContinue(): void {
     setStageStatus(3, 'done')
     setActiveStage(4)
@@ -110,7 +116,17 @@ export default function Stage3Collect(): React.JSX.Element {
                 </div>
                 <div className="flex-shrink-0">
                   {status === 'waiting' && (
-                    <span className="text-gray-400 text-sm">Waiting for export…</span>
+                    <>
+                      <span className="text-gray-400 text-sm">Waiting for export…</span>
+                      <button
+                        type="button"
+                        onClick={() => { void handleBrowse(serviceId) }}
+                        disabled={!archivePath}
+                        className="ml-3 px-3 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Browse…
+                      </button>
+                    </>
                   )}
                   {status === 'received' && (
                     <span className="flex items-center gap-2 text-blue-600 text-sm">
@@ -122,6 +138,12 @@ export default function Stage3Collect(): React.JSX.Element {
                     <span className="flex items-center gap-2 text-blue-600 text-sm">
                       <Spinner />
                       Importing…
+                    </span>
+                  )}
+                  {status === 'downloading' && progress?.downloadProgress && (
+                    <span className="flex items-center gap-2 text-blue-600 text-sm">
+                      <Spinner />
+                      Downloading {progress.downloadProgress.filename}… ({progress.downloadProgress.index + 1} of {progress.downloadProgress.total})
                     </span>
                   )}
                   {(status === 'done' || status === 'syncing' || status === 'synced' || status === 'sync-error') && progress?.counts && (

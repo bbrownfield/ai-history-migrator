@@ -44,5 +44,8 @@ interface Window {
     onUpdateProgress: (cb: (data: { percent: number }) => void) => () => void;
     onUpdateReady: (cb: () => void) => () => void;
     installUpdate: () => Promise<void>;
+    getDefaultArchivePath: () => Promise<string>;
+    openFile: () => Promise<string | null>;
+    importFile: (filePath: string, service: string, archivePath: string) => Promise<void>;
   };
 }

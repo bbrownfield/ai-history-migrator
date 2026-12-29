@@ -177,3 +177,35 @@ describe('createImportHandlers — cloud sync', () => {
     expect(mockPushArchive).not.toHaveBeenCalled();
   });
 });
+
+describe('createImportHandlers — handleImportFile', () => {
+  it('emits received, importing, done for a directly imported file', async () => {
+    const { deps, sentMessages } = makeDeps();
+    const handlers = createImportHandlers(deps);
+    await handlers.handleImportFile('/path/to/file.zip', 'claude', '/archive');
+    const statuses = sentMessages
+      .filter(m => m.channel === 'import:progress')
+      .map(m => (m.data as { status: string }).status);
+    expect(statuses).toContain('received');
+    expect(statuses).toContain('importing');
+    expect(statuses).toContain('done');
+  });
+
+  it('emits downloading events when onDownloadProgress is called', async () => {
+    const { deps, sentMessages } = makeDeps({
+      importExport: vi.fn().mockImplementation(async (_fp, _ap, onProgress) => {
+        onProgress?.({ filename: 'conversations-000.zip', index: 1, total: 5 });
+        return { added: 3, updated: 0, unchanged: 0, skipped: 0 };
+      }),
+    });
+    const handlers = createImportHandlers(deps);
+    await handlers.handleImportFile('/manifest.json', 'claude', '/archive');
+    const downloadingMsg = sentMessages
+      .filter(m => m.channel === 'import:progress')
+      .find(m => (m.data as { status: string }).status === 'downloading');
+    expect(downloadingMsg?.data).toMatchObject({
+      status: 'downloading',
+      downloadProgress: { filename: 'conversations-000.zip', index: 1, total: 5 },
+    });
+  });
+});

@@ -15,33 +15,70 @@ export interface WebContentsLike {
 
 export interface ImportProgressData {
   service: string;
-  status: 'received' | 'importing' | 'done' | 'error' | 'syncing' | 'synced' | 'sync-error';
+  status: 'received' | 'importing' | 'downloading' | 'done' | 'error' | 'syncing' | 'synced' | 'sync-error';
   filePath?: string;
   counts?: { added: number; updated: number; unchanged: number; skipped: number };
   message?: string;
   syncResult?: SyncResult;
+  downloadProgress?: { filename: string; index: number; total: number };
 }
 
 export interface ImportDeps {
   getWebContents: () => WebContentsLike | undefined;
-  importExport: (filePath: string, archivePath: string) => Promise<{
-    added: number;
-    updated: number;
-    unchanged: number;
-    skipped: number;
-  }>;
+  importExport: (
+    filePath: string,
+    archivePath: string,
+    onDownloadProgress?: (p: { filename: string; index: number; total: number }) => void,
+  ) => Promise<{ added: number; updated: number; unchanged: number; skipped: number }>;
   getCloudToken: () => { provider: 'google' | 'onedrive' | 'dropbox'; token: OAuthToken } | null;
+}
+
+async function runFileImport(
+  filePath: string,
+  service: string,
+  archivePath: string,
+  deps: ImportDeps,
+): Promise<void> {
+  const wc = deps.getWebContents();
+  wc?.send('import:progress', { service, status: 'received', filePath });
+  wc?.send('import:progress', { service, status: 'importing' });
+  try {
+    const counts = await deps.importExport(filePath, archivePath, (p) => {
+      wc?.send('import:progress', {
+        service,
+        status: 'downloading',
+        downloadProgress: p,
+      });
+    });
+    wc?.send('import:progress', { service, status: 'done', counts });
+    const cloudInfo = deps.getCloudToken();
+    if (cloudInfo) {
+      wc?.send('import:progress', { service, status: 'syncing' });
+      try {
+        const syncResult = await pushArchive(cloudInfo.provider, cloudInfo.token, archivePath);
+        wc?.send('import:progress', { service, status: 'synced', syncResult });
+      } catch (syncErr) {
+        wc?.send('import:progress', {
+          service,
+          status: 'sync-error',
+          message: syncErr instanceof Error ? syncErr.message : String(syncErr),
+        });
+      }
+    }
+  } catch (err) {
+    wc?.send('import:progress', {
+      service,
+      status: 'error',
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 export function createImportHandlers(deps: ImportDeps) {
   let stopWatcher: (() => void) | null = null;
 
   async function handleStart(archivePath: string, serviceIds: string[]): Promise<void> {
-    // Stop any existing watcher
-    if (stopWatcher) {
-      stopWatcher();
-      stopWatcher = null;
-    }
+    if (stopWatcher) { stopWatcher(); stopWatcher = null; }
 
     const cloudInfo = deps.getCloudToken();
     const extraDirs: string[] = [];
@@ -52,74 +89,17 @@ export function createImportHandlers(deps: ImportDeps) {
 
     stopWatcher = startDownloadsWatcher(async (event: WatchEvent) => {
       if (!serviceIds.includes(event.service)) return;
-
-      const wc = deps.getWebContents();
-
-      const receivedData: ImportProgressData = {
-        service: event.service,
-        status: 'received',
-        filePath: event.filePath,
-      };
-      wc?.send('import:progress', receivedData);
-
-      const importingData: ImportProgressData = {
-        service: event.service,
-        status: 'importing',
-      };
-      wc?.send('import:progress', importingData);
-
-      try {
-        const counts = await deps.importExport(event.filePath, archivePath);
-        const doneData: ImportProgressData = {
-          service: event.service,
-          status: 'done',
-          counts,
-        };
-        wc?.send('import:progress', doneData);
-
-        // Trigger cloud sync if a provider is connected
-        const cloudInfo = deps.getCloudToken();
-        if (cloudInfo) {
-          const syncingData: ImportProgressData = {
-            service: event.service,
-            status: 'syncing',
-          };
-          wc?.send('import:progress', syncingData);
-
-          try {
-            const syncResult = await pushArchive(cloudInfo.provider, cloudInfo.token, archivePath);
-            const syncedData: ImportProgressData = {
-              service: event.service,
-              status: 'synced',
-              syncResult,
-            };
-            wc?.send('import:progress', syncedData);
-          } catch (syncErr) {
-            const syncErrorData: ImportProgressData = {
-              service: event.service,
-              status: 'sync-error',
-              message: syncErr instanceof Error ? syncErr.message : String(syncErr),
-            };
-            wc?.send('import:progress', syncErrorData);
-          }
-        }
-      } catch (err) {
-        const errorData: ImportProgressData = {
-          service: event.service,
-          status: 'error',
-          message: err instanceof Error ? err.message : String(err),
-        };
-        wc?.send('import:progress', errorData);
-      }
+      await runFileImport(event.filePath, event.service, archivePath, deps);
     }, extraDirs);
   }
 
   function handleStop(): void {
-    if (stopWatcher) {
-      stopWatcher();
-      stopWatcher = null;
-    }
+    if (stopWatcher) { stopWatcher(); stopWatcher = null; }
   }
 
-  return { handleStart, handleStop };
+  async function handleImportFile(filePath: string, service: string, archivePath: string): Promise<void> {
+    await runFileImport(filePath, service, archivePath, deps);
+  }
+
+  return { handleStart, handleStop, handleImportFile };
 }

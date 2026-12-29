@@ -61,6 +61,7 @@ export async function importExport(
   store: ArchiveStore,
   readerList: Reader[] = readers,
   fetchFn?: FetchFn,
+  onDownloadProgress?: (p: import('./claudeManifest.js').DownloadProgress) => void,
 ): Promise<ImportReport> {
   // Handle Claude's multi-file manifest format: download all zips then import the
   // conversations zip as a normal export.
@@ -76,7 +77,7 @@ export async function importExport(
     const rawDir = join(store.dir, 'raw', `claude-manifest-${timestamp(new Date())}`);
     let conversationsZip: string;
     try {
-      ({ conversationsZip } = await downloadManifestFiles(manifestContent, rawDir, undefined, fetchFn));
+      ({ conversationsZip } = await downloadManifestFiles(manifestContent, rawDir, onDownloadProgress, fetchFn));
     } catch (e) {
       await rm(rawDir, { recursive: true, force: true });
       throw e;

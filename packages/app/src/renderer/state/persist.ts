@@ -24,6 +24,14 @@ export async function loadPersistedState(): Promise<void> {
       store.setStageStatus(key, state.stageStatuses[key]);
     }
   }
+  if (!useStore.getState().archivePath) {
+    try {
+      const defaultPath = await window.api.getDefaultArchivePath()
+      useStore.getState().setArchivePath(defaultPath)
+    } catch {
+      // best-effort
+    }
+  }
 }
 
 /**

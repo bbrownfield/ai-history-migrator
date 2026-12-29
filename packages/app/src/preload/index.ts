@@ -45,4 +45,8 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeAllListeners('update:ready');
   },
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  getDefaultArchivePath: () => ipcRenderer.invoke('app:defaultArchivePath'),
+  openFile: () => ipcRenderer.invoke('dialog:open-file'),
+  importFile: (filePath: string, service: string, archivePath: string) =>
+    ipcRenderer.invoke('import:file', filePath, service, archivePath),
 });
