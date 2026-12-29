@@ -13,7 +13,9 @@ interface ServicePattern {
 }
 
 const SERVICE_PATTERNS: ServicePattern[] = [
-  // Claude pattern must come before ChatGPT's broad conversations.* pattern
+  // Claude manifest (new multi-file format): manifest-{uuid}-{timestamp}-{hash}-{date}.json
+  { service: 'claude', pattern: /^manifest-[0-9a-f-]+-\d+-[0-9a-f]+-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/i },
+  // Claude legacy zip (old single-file format)
   { service: 'claude', pattern: /^conversations-\d+\.zip$/ },
   { service: 'chatgpt', pattern: /^conversations.*\.zip$|^chatgpt.*\.zip$/i },
   { service: 'gemini', pattern: /^takeout-.*\.zip$/i },

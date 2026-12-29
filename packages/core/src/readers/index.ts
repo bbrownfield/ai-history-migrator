@@ -1,4 +1,4 @@
-import { cp, mkdir, stat } from 'node:fs/promises';
+import { cp, mkdir, rm, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { openExport } from '../exportFiles.js';
 import type { ArchiveStore } from '../store/ArchiveStore.js';
@@ -6,6 +6,7 @@ import type { ExportFiles, Reader, ReadWarning, ServiceId } from '../types.js';
 import { chatgptReader } from './chatgpt.js';
 import { claudeReader } from './claude.js';
 import { geminiReader } from './gemini.js';
+import { isClaudeManifest, downloadManifestFiles, type FetchFn } from './claudeManifest.js';
 
 /** Detection order: the first reader whose `detect` is true wins. */
 export const readers: Reader[] = [chatgptReader, claudeReader, geminiReader];
@@ -53,13 +54,37 @@ async function copyRaw(path: string, service: ServiceId, store: ArchiveStore, no
  * Import an export (ZIP, folder or single JSON) into the archive. A conversation
  * that fails to store is counted as skipped with a warning; it never aborts the import.
  * `readerList` exists only so tests can inject fake readers.
+ * `fetchFn` is injectable for tests (defaults to global fetch).
  */
 export async function importExport(
   path: string,
   store: ArchiveStore,
   readerList: Reader[] = readers,
+  fetchFn?: FetchFn,
 ): Promise<ImportReport> {
-  const files = await openExport(path);
+  // Handle Claude's multi-file manifest format: download all zips then import the
+  // conversations zip as a normal export.
+  const manifestFiles = await openExport(path);
+  if (isClaudeManifest(manifestFiles)) {
+    const filename = manifestFiles.list()[0] ?? '';
+    let manifestContent: string;
+    try {
+      manifestContent = await manifestFiles.readText(filename);
+    } finally {
+      await manifestFiles.close();
+    }
+    const rawDir = join(store.dir, 'raw', `claude-manifest-${timestamp(new Date())}`);
+    let conversationsZip: string;
+    try {
+      ({ conversationsZip } = await downloadManifestFiles(manifestContent, rawDir, undefined, fetchFn));
+    } catch (e) {
+      await rm(rawDir, { recursive: true, force: true });
+      throw e;
+    }
+    return importExport(conversationsZip, store, readerList, fetchFn);
+  }
+
+  const files = manifestFiles;
   try {
     const reader = detectReader(files, readerList);
     if (!reader) throw new Error(`Unrecognised export: ${path}`);
