@@ -36,11 +36,13 @@ afterEach(() => {
 })
 
 describe('Stage2Export', () => {
-  it('renders one ActionButton per chosen source service', () => {
+  it('renders one ActionButton per chosen source service plus a disabled Continue button', () => {
     useStore.setState({ chosenSources: ['chatgpt', 'claude'] })
     render(<Stage2Export />)
     const buttons = screen.getAllByRole('button')
-    expect(buttons).toHaveLength(2)
+    // 2 service buttons + 1 Continue button (disabled until both clicked)
+    expect(buttons).toHaveLength(3)
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('button label includes the service name', () => {
@@ -60,13 +62,14 @@ describe('Stage2Export', () => {
     expect(mockOpenExternal).toHaveBeenCalledWith('https://chatgpt.com')
   })
 
-  it('after clicking, the button is replaced by "Waiting for export…" text', () => {
+  it('after clicking, the button is replaced by "Export requested" text and Continue enables', () => {
     useStore.setState({ chosenSources: ['chatgpt'] })
     render(<Stage2Export />)
     const btn = screen.getByRole('button', { name: 'Open ChatGPT export page' })
     fireEvent.click(btn)
     expect(screen.queryByRole('button', { name: 'Open ChatGPT export page' })).toBeNull()
-    expect(screen.getByText('Waiting for export…')).toBeTruthy()
+    expect(screen.getByText('Export requested')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('renders fallback message when chosenSources is empty', () => {
