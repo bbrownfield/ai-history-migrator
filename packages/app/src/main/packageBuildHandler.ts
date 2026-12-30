@@ -75,7 +75,7 @@ export async function handlePackageBuild(
     summarizer = cs(aiInfo.provider, aiInfo.key)
   }
 
-  const archiveStore = new ArchiveStore(archivePath)
+  const archiveStore = ArchiveStore.open(archivePath)
 
   let manifest
   try {
