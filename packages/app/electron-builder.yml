@@ -13,6 +13,9 @@ files:
   - package.json
   - "!**/*.ts"
 
+asarUnpack:
+  - "**/*.node"
+
 mac:
   category: public.app-category.productivity
   icon: build/icons/icon.icns

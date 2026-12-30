@@ -5,9 +5,19 @@ import { resolve } from 'path'
 
 export default defineConfig({
   main: {
+    build: {
+      rollupOptions: {
+        external: ['better-sqlite3']
+      }
+    },
     plugins: [externalizeDepsPlugin({ exclude: ['@ai-history-migrator/core', 'electron-store'] })]
   },
   preload: {
+    build: {
+      rollupOptions: {
+        external: ['better-sqlite3']
+      }
+    },
     plugins: [externalizeDepsPlugin({ exclude: ['@ai-history-migrator/core', 'electron-store'] })]
   },
   renderer: {
