@@ -4,7 +4,7 @@
  * Extracted for testability — Electron is injected.
  */
 
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { startDownloadsWatcher, cloudSyncFolder } from './watcher.js';
 import type { WatchEvent } from './watcher.js';
@@ -36,6 +36,18 @@ export interface ImportDeps {
   getCloudToken: () => { provider: 'google' | 'onedrive' | 'dropbox'; token: OAuthToken } | null;
 }
 
+/** Poll until the file size stops changing. Handles browser still-writing race. */
+async function waitUntilFileStable(filePath: string): Promise<void> {
+  let lastSize = -1;
+  for (let i = 0; i < 20; i++) {
+    const info = await stat(filePath).catch(() => null);
+    if (!info) return;
+    if (info.size === lastSize) return;
+    lastSize = info.size;
+    await new Promise<void>((r) => setTimeout(r, 300));
+  }
+}
+
 async function runFileImport(
   filePath: string,
   service: string,
@@ -43,6 +55,7 @@ async function runFileImport(
   deps: ImportDeps,
 ): Promise<void> {
   const wc = deps.getWebContents();
+  await waitUntilFileStable(filePath);
   wc?.send('import:progress', { service, status: 'received', filePath });
   wc?.send('import:progress', { service, status: 'importing' });
   try {
