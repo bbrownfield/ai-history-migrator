@@ -34,6 +34,14 @@ export default function Stage3Collect(): React.JSX.Element {
     // Listen for progress
     const unsubscribe = window.api.onImportProgress((data: ImportProgressData) => {
       setProgressMap((prev) => {
+        const existing = prev.get(data.service)
+        // A successful import is terminal — concurrent processing of another file
+        // for the same service (e.g. the expired manifest after conversations.zip
+        // imports) must not overwrite the success.
+        const TERMINAL = new Set<string>(['done', 'syncing', 'synced', 'sync-error'])
+        if (existing && TERMINAL.has(existing.status) && !TERMINAL.has(data.status)) {
+          return prev
+        }
         const next = new Map(prev)
         next.set(data.service, data)
         return next
@@ -153,12 +161,30 @@ export default function Stage3Collect(): React.JSX.Element {
                     </span>
                   )}
                   {status === 'error' && (
-                    <span className="text-red-600 text-sm">
-                      Error: {progress?.message ?? 'Unknown error'}
+                    <span className="flex items-center gap-2 text-red-600 text-sm">
+                      <span>Error: {progress?.message ?? 'Unknown error'}</span>
+                      <button
+                        type="button"
+                        onClick={() => { void handleBrowse(serviceId) }}
+                        disabled={!archivePath}
+                        className="ml-1 px-2 py-0.5 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        Browse…
+                      </button>
                     </span>
                   )}
                   {status === 'browser-download-required' && (
-                    <span className="text-amber-600 text-sm font-medium">Sign-in required</span>
+                    <span className="flex items-center gap-2 text-amber-600 text-sm font-medium">
+                      Sign-in required
+                      <button
+                        type="button"
+                        onClick={() => { void handleBrowse(serviceId) }}
+                        disabled={!archivePath}
+                        className="ml-1 px-2 py-0.5 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        Browse…
+                      </button>
+                    </span>
                   )}
                 </div>
               </div>
