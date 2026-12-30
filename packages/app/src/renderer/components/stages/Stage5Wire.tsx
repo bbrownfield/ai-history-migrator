@@ -199,21 +199,26 @@ export default function Stage5Wire(): React.JSX.Element {
             )}
 
             {outputPath && (
-              <div className="mb-6 flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={handleOpenFolder}
-                  className="text-sm text-amber-700 underline hover:text-amber-900 focus:outline-none"
-                >
-                  Open output folder
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.api.openPath(`${outputPath}/setup-checklist.md`)}
-                  className="text-sm text-amber-700 underline hover:text-amber-900 focus:outline-none"
-                >
-                  Open setup checklist
-                </button>
+              <div className="mb-6">
+                <div className="flex items-center gap-4 mb-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenFolder}
+                    className="text-sm text-amber-700 underline hover:text-amber-900 focus:outline-none"
+                  >
+                    Open output folder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.api.showItemInFolder(`${outputPath}/setup-checklist.md`)}
+                    className="text-sm text-amber-700 underline hover:text-amber-900 focus:outline-none"
+                  >
+                    Show setup checklist in folder
+                  </button>
+                </div>
+                <p className="text-xs text-gray-400">
+                  The setup checklist is saved locally. Your conversation archive is separately synced to Google Drive.
+                </p>
               </div>
             )}
 

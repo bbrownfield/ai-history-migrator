@@ -86,8 +86,15 @@ export default function Stage6Verify(): React.JSX.Element {
       </p>
 
       {allVerified && (
-        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg" role="status">
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between" role="status">
           <p className="text-green-700 font-medium">All steps verified ✓</p>
+          <button
+            type="button"
+            onClick={() => window.api.closeWindow()}
+            className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
+          >
+            Done — close app
+          </button>
         </div>
       )}
 

@@ -206,6 +206,10 @@ ipcMain.handle('shell:open-path', async (_event, filePath: string) => {
   await shell.openPath(filePath)
 })
 
+ipcMain.handle('shell:show-item-in-folder', (_event, filePath: string) => {
+  shell.showItemInFolder(filePath)
+})
+
 ipcMain.handle('app:defaultArchivePath', async () => {
   const { mkdir } = await import('node:fs/promises')
   const p = join(app.getPath('documents'), 'AI History Archive')

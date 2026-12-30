@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   verifyCode: (expected: string, response: string) => ipcRenderer.invoke('verify:code', expected, response),
   checkCloud: (outputPath: string) => ipcRenderer.invoke('verify:check-cloud', outputPath),
   openPath: (filePath: string) => ipcRenderer.invoke('shell:open-path', filePath),
+  showItemInFolder: (filePath: string) => ipcRenderer.invoke('shell:show-item-in-folder', filePath),
   onUpdateAvailable: (cb: (data: { version: string }) => void) => {
     ipcRenderer.on('update:available', (_e, d) => cb(d));
     return () => ipcRenderer.removeAllListeners('update:available');
