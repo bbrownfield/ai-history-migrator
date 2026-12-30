@@ -4,6 +4,8 @@
  * Extracted for testability — Electron is injected.
  */
 
+import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { startDownloadsWatcher, cloudSyncFolder } from './watcher.js';
 import type { WatchEvent } from './watcher.js';
 import { pushArchive } from './cloudSync.js';
@@ -15,12 +17,13 @@ export interface WebContentsLike {
 
 export interface ImportProgressData {
   service: string;
-  status: 'received' | 'importing' | 'downloading' | 'done' | 'error' | 'syncing' | 'synced' | 'sync-error';
+  status: 'received' | 'importing' | 'downloading' | 'done' | 'error' | 'syncing' | 'synced' | 'sync-error' | 'browser-download-required';
   filePath?: string;
   counts?: { added: number; updated: number; unchanged: number; skipped: number };
   message?: string;
   syncResult?: SyncResult;
   downloadProgress?: { filename: string; index: number; total: number };
+  downloadUrls?: Array<{ filename: string; url: string; category: string }>;
 }
 
 export interface ImportDeps {
@@ -66,11 +69,35 @@ async function runFileImport(
       }
     }
   } catch (err) {
-    wc?.send('import:progress', {
-      service,
-      status: 'error',
-      message: err instanceof Error ? err.message : String(err),
-    });
+    const message = err instanceof Error ? err.message : String(err);
+
+    // For manifest files that fail with HTTP 403, the download URLs require Claude
+    // authentication. Re-parse the manifest from disk and surface the URLs so the
+    // user can open them in their browser (which has session cookies).
+    const name = basename(filePath);
+    const isManifest = name.startsWith('manifest-') && name.endsWith('.json');
+    if (isManifest && message.includes('HTTP 403')) {
+      try {
+        const raw = await readFile(filePath, 'utf8');
+        const parsed = JSON.parse(raw) as {
+          data_files?: Array<{ filename: string; export_url: string; category: string }>;
+        };
+        if (Array.isArray(parsed.data_files)) {
+          wc?.send('import:progress', {
+            service,
+            status: 'browser-download-required',
+            downloadUrls: parsed.data_files.map((f) => ({
+              filename: f.filename,
+              url: f.export_url,
+              category: f.category,
+            })),
+          });
+          return;
+        }
+      } catch { /* fall through to generic error */ }
+    }
+
+    wc?.send('import:progress', { service, status: 'error', message });
   }
 }
 

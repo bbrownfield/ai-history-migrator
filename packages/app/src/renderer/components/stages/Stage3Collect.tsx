@@ -157,8 +157,34 @@ export default function Stage3Collect(): React.JSX.Element {
                       Error: {progress?.message ?? 'Unknown error'}
                     </span>
                   )}
+                  {status === 'browser-download-required' && (
+                    <span className="text-amber-600 text-sm font-medium">Sign-in required</span>
+                  )}
                 </div>
               </div>
+              {status === 'browser-download-required' && progress?.downloadUrls && (
+                <div className="mt-3 pt-3 border-t border-gray-100">
+                  <p className="text-sm text-gray-600 mb-2">
+                    Claude's download links require you to be signed in. Open each file in your browser — <strong>conversations</strong> will import automatically when it downloads.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {progress.downloadUrls.map((u) => (
+                      <button
+                        key={u.filename}
+                        type="button"
+                        onClick={() => void window.api.openExternal(u.url)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded border ${
+                          u.category === 'conversations'
+                            ? 'text-blue-700 bg-blue-50 border-blue-300 hover:bg-blue-100'
+                            : 'text-gray-500 bg-white border-gray-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        ↓ {u.filename}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {cloudProvider && providerName && (status === 'syncing' || status === 'synced' || status === 'sync-error') && (
                 <div className="mt-2 ml-0 text-sm">
                   {status === 'syncing' && (
