@@ -130,6 +130,7 @@ export default function Stage3Collect(): React.JSX.Element {
                         type="button"
                         onClick={() => { void handleBrowse(serviceId) }}
                         disabled={!archivePath}
+                        title={!archivePath ? 'Set an archive location in Stage 4 first' : undefined}
                         className="ml-3 px-3 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         Browse…

@@ -15,6 +15,8 @@ export async function loadPersistedState(): Promise<void> {
     store.setChosenDest(state.chosenDest);
     store.setArchivePath(state.archivePath);
     if (state.outputPath != null) store.setOutputPath(state.outputPath);
+    if (state.cloudProvider != null) store.setCloudProvider(state.cloudProvider);
+    if (state.cloudAccountName != null) store.setCloudAccountName(state.cloudAccountName);
     // Migrate: old persisted state used `checklist`; new state uses `verificationSteps`
     if (Array.isArray(state.verificationSteps)) {
       store.setVerificationSteps(state.verificationSteps as VerificationStep[]);

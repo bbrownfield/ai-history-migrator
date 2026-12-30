@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   buildPackage: (archivePath: string, dest: string) =>
     ipcRenderer.invoke('package:build', archivePath, dest),
   openOutputFolder: (path: string) =>
-    ipcRenderer.invoke('open-external', 'file://' + path),
+    ipcRenderer.invoke('shell:open-path', path),
   platform: process.platform,
   closeWindow: () => ipcRenderer.invoke('win:close'),
   minimizeWindow: () => ipcRenderer.invoke('win:minimize'),

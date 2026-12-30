@@ -14,7 +14,14 @@ export default function Stage2Export(): React.JSX.Element {
   if (chosenSources.length === 0) {
     return (
       <div className="flex-1 p-8">
-        <p className="text-gray-500">No sources selected. Go back to stage 1.</p>
+        <p className="text-gray-500 mb-4">No sources selected.</p>
+        <button
+          type="button"
+          onClick={() => setActiveStage(1)}
+          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+        >
+          ← Go back to Stage 1
+        </button>
       </div>
     )
   }
