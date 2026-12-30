@@ -5,17 +5,17 @@ import { resolve } from 'path'
 
 export default defineConfig({
   main: {
+    define: {
+      'process.env.GOOGLE_CLIENT_ID': JSON.stringify(process.env['GOOGLE_CLIENT_ID'] ?? ''),
+      'process.env.GOOGLE_CLIENT_SECRET': JSON.stringify(process.env['GOOGLE_CLIENT_SECRET'] ?? ''),
+      'process.env.ONEDRIVE_CLIENT_ID': JSON.stringify(process.env['ONEDRIVE_CLIENT_ID'] ?? ''),
+      'process.env.ONEDRIVE_CLIENT_SECRET': JSON.stringify(process.env['ONEDRIVE_CLIENT_SECRET'] ?? ''),
+      'process.env.DROPBOX_APP_KEY': JSON.stringify(process.env['DROPBOX_APP_KEY'] ?? ''),
+      'process.env.DROPBOX_APP_SECRET': JSON.stringify(process.env['DROPBOX_APP_SECRET'] ?? ''),
+    },
     build: {
       rollupOptions: {
         external: ['better-sqlite3']
-      },
-      define: {
-        'process.env.GOOGLE_CLIENT_ID': JSON.stringify(process.env['GOOGLE_CLIENT_ID'] ?? ''),
-        'process.env.GOOGLE_CLIENT_SECRET': JSON.stringify(process.env['GOOGLE_CLIENT_SECRET'] ?? ''),
-        'process.env.ONEDRIVE_CLIENT_ID': JSON.stringify(process.env['ONEDRIVE_CLIENT_ID'] ?? ''),
-        'process.env.ONEDRIVE_CLIENT_SECRET': JSON.stringify(process.env['ONEDRIVE_CLIENT_SECRET'] ?? ''),
-        'process.env.DROPBOX_APP_KEY': JSON.stringify(process.env['DROPBOX_APP_KEY'] ?? ''),
-        'process.env.DROPBOX_APP_SECRET': JSON.stringify(process.env['DROPBOX_APP_SECRET'] ?? ''),
       }
     },
     plugins: [externalizeDepsPlugin({ exclude: ['@ai-history-migrator/core', 'electron-store'] })]
