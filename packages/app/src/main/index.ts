@@ -51,7 +51,7 @@ function getStoredCloudToken(): { provider: 'google' | 'onedrive' | 'dropbox'; t
 const importHandlers = createImportHandlers({
   getWebContents: () => BrowserWindow.getAllWindows()[0]?.webContents,
   importExport: async (filePath: string, archivePath: string, onDownloadProgress?) => {
-    const archiveStore = new ArchiveStore(archivePath)
+    const archiveStore = ArchiveStore.open(archivePath)
     const report = await coreImportExport(filePath, archiveStore, undefined, undefined, onDownloadProgress)
     return {
       added: report.added,
